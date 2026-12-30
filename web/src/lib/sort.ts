@@ -20,7 +20,7 @@ const SORT_WORDS: Record<CalId, { strong: string[]; loose: string[]; phrases: st
     strong: ['kaggle', 'leetcode', 'codeforces', 'codechef', 'hackerrank', 'dsa', 'algorithm', 'contest', 'intern', 'internship', 'job',
       'resume', 'cv', 'interview', 'oa', 'referral', 'linkedin', 'portfolio', 'recruiter', 'placement', 'hackathon', 'gsoc', 'github',
       'pr', 'commit', 'deploy', 'bug', 'feature', 'code', 'coding', 'project', 'api', 'database', 'frontend', 'backend', 'ml', 'dataset',
-      'notebook', 'paper', 'research', 'study', 'exam', 'assignment', 'lecture', 'course', 'kamilabs', 'harness', 'client', 'meeting',
+      'notebook', 'paper', 'research', 'study', 'exam', 'assignment', 'lecture', 'course', 'harness', 'client', 'meeting',
       'standup', 'deadline', 'slides', 'presentation', 'report', 'email', 'office', 'work', 'team', 'sprint', 'review', 'invoice'],
     loose: ['apply', 'fix', 'build', 'ship', 'submit', 'send', 'prepare', 'finish', 'plan', 'solve'],
     phrases: ['open source', 'pull request', 'system design', 'cover letter', 'mock interview', 'side project'],

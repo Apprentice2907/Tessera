@@ -135,4 +135,6 @@ export async function backupNow() {
   save();
   return backend.backupNow();
 }
+/** a copy of everything, made before the chat changes anything; throws when there's a store and it can't */
+export async function backupBefore(label: string) { if (!remote) return; save(); const text = local.get(KEY); if (text) await backend.set(KEY, text); await backend.backupNow(label); }
 export const info = () => ({ remote, savedAt });

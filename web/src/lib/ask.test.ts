@@ -59,7 +59,7 @@ describe('typos', () => {
 describe('what it doesn’t know', () => {
   it.each(['what is the weather', 'did i finish the report', 'how many urgent tasks do i have', 'piano streak', 'who won the match', '2+2', ''])('“%s” gets no number', q => { expect(say(q).b).toBe('I couldn’t find that in your data.'); });
   it('names your categories when the hours asked for have none', () => { expect(say('how much time did i spend on juggling yesterday').b).toBe('No category for that in Hours.'); });
-  it('never changes anything', () => { const was = JSON.stringify(d); expect(say('delete all my tasks').b).toBe('I can only read.'); say('what’s left today'); expect(JSON.stringify(d)).toBe(was); });
+  it('never changes anything', () => { const was = JSON.stringify(d); expect(say('delete all my tasks').b).toBe('I couldn’t tell what to change.'); say('what’s left today'); expect(JSON.stringify(d)).toBe(was); });
   it('says where the backups are', () => { for (const q of ['where are my backups', 'where is my data', 'restore a backup']) expect(say(q).go).toEqual(['Open Review', '#/review']); });
   it('answers on an empty Tessera too', () => { d = emptyState(); for (const q of [...starters(d, now), 'my workout', 'streak', 'how was my week', 'books', 'whats next', 'best day']) expect(say(q).b).toBeTruthy(); });
 });

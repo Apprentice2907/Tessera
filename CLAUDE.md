@@ -79,10 +79,11 @@ The build needs Node.js, Rust and the Visual Studio C++ build tools. `TESSERA_PA
 - **Backups:** daily automatic copies, "Back up now", "Download a copy" and "Restore from a file", which backs up
   first. These are in Review → Backups.
 - **Ask (the Home badge):** a chat about the saved data. `lib/ask.ts` answers by rules, on the device: no model, no network, and it
-  never changes anything. It must say so when it doesn't know a word, not answer a different question. `ui/Ask.tsx` is
-  its own full screen: one text box on a wall of tiles that colour under the cursor (`ui/mosaic.ts`), then the chat with the pet
-  park beside it (`ui/park.ts`: each pet runs a small generator script). The pets and toys are pixel art drawn by code, and each
-  animal has its own build: change `web/art/*.py`, then run `python park.py` there (needs Pillow). The chat isn't saved.
+  never changes anything itself. `lib/change.ts` reads what to change, also by rules, into a list; the chat shows it as a card,
+  and only Apply runs it (`store/change.ts`: backup, change, Undo). When a sentence isn't clear it must ask or say so, never guess.
+  Add new phrasings to `change.test.ts` with made-up names; the questions listed there must still read as questions.
+  An answer must say so when it doesn't know a word, not answer a different question. `ui/Ask.tsx` is its own full screen: one text box on a wall of tiles that colour under the cursor (`ui/mosaic.ts`), then the chat as a
+  card in the middle, with New chat and Close (the pixel pets were taken out on 30 Dec 2026; don't bring them back unasked). The chat isn't saved.
 - **Plans (Review):** a monthly folder can have a plan (`archive.plans`), parts for every day or for some weekdays. A day
   that gets hours takes a copy (`archive.logs`, `fileDay` in `store/rules.ts`), so changing the plan leaves old days alone.
   A part marked `extra` is filed by ticking the task of the same name, with no hours; `folder.usual` is the time a ticked

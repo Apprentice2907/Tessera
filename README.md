@@ -74,7 +74,7 @@ somewhere else). `npm run typecheck` runs TypeScript on its own.
 - **Backups:** everything is copied to `backups/` before the first change of each day, and the last 60 are kept. "Back up now" makes one on the spot.
 - **A copy to keep:** "Download a copy" saves one file with everything. "Restore from a file" puts it back, after
   backing up what's there. Both are on Review's "Backups" button.
-- **Ask:** the round T on Home opens a full screen chat about your own data: one text box on a wall of tiles that colour under the cursor, then a pixel park where seven pets play beside your answers ("What's left today?", "How much sleep this week?").
+- **Ask:** the round T on Home opens a full screen chat about your own data: one text box on a wall of tiles that colour under the cursor, then the chat as a card in the middle ("What's left today?", "How much sleep this week?"). You can also tell it what to change: "add stretching every day", "dentist tomorrow 4 to 5 pm", "I slept 11 pm to 7 am", or a whole gym week pasted in. It shows each change on a card first; Apply saves them (after a backup), and Undo takes them back.
   It works by rules on your device (`web/src/lib/ask.ts`), sends nothing anywhere, and only reads.
 - **If the browser forgets:** cleared browser data, or a new browser, gets everything back from the server on the
   next visit.

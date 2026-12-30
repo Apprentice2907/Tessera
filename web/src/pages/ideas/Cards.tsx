@@ -199,7 +199,7 @@ function FolderMenu({ spec }: { spec: PopSpec }) {
   const id = spec.id!, cur = (id === WB.board?.id ? WB.board : getBoard(id))?.folder;
   const pick = async (f: string | null) => {
     closePops();
-    if (f === null) { f = await ask('New folder', '', 'Create', 'e.g. KamiLabs'); if (!f) return; if (!folders().includes(f)) setFolders([...folders(), f]); }
+    if (f === null) { f = await ask('New folder', '', 'Create', 'e.g. Trip plans'); if (!f) return; if (!folders().includes(f)) setFolders([...folders(), f]); }
     moveBoard(id, f); toast(`Moved to ${f}`);
   };
   return <Pop spec={spec} cls=""><div className="ph">Move to folder</div><div className="menu">
@@ -358,7 +358,7 @@ function DrawerBody() {
   const idx = index(), fs = folders(), q = UI.dq.toLowerCase(), cur = WB.board?.id;
   const groups = fs.map(f => [f, idx.filter(b => (fs.includes(b.folder) ? b.folder : fs[0]) === f && b.name.toLowerCase().includes(q)).sort((a, b) => b.updated - a.updated)] as const);
   const newBoard = async () => { const n = await ask('New board', 'Untitled board', 'Create'); if (!n) return; const nb = createBoard(n, WB.board?.folder || folders()[0]); openBoard(nb.id); toast('Board created'); };
-  const newFolder = async () => { const n = await ask('New folder', '', 'Create', 'e.g. KamiLabs'); if (n && !folders().includes(n)) setFolders([...folders(), n]); };
+  const newFolder = async () => { const n = await ask('New folder', '', 'Create', 'e.g. Trip plans'); if (n && !folders().includes(n)) setFolders([...folders(), n]); };
   const renameFolder = async (old: string) => {
     const n = await ask('Rename folder', old, 'Rename'); if (!n || n === old) return;
     setFolders(folders().map(f => f === old ? n : f));

@@ -1,15 +1,17 @@
 // Tessera · Ask: answers a typed question from the saved data. It works by rules, on this device: it finds what the
 // question is about (tasks, hours, the calendar, a workout, a book) and which days, then counts. Nothing is sent
-// anywhere, and it only reads. When it can't tell, it says so; it never guesses a number.
+// anywhere, and it only reads (lib/change.ts reads what to change). When it can't tell, it says so; it never guesses a number.
 import { CALS, calColor, catHours, doneOn, eventsOn, hoursOn, routineDaysForKey, statusOf, streak, tasksForDay } from './data';
 import { DAY_LONG, DAY_NAMES, MON3, MONTHS, dateOf, dayIdx, daySummary, fmtHour, fmtTime, fromKey, inHM, monthKey, plural, shortDate, weekStart } from './dates';
 import { isHeading, logOf, minutes, nameOf, planOf, planOn, weekdayOf } from './plan';
+import type { Change } from './change';
 import type { CalId, Cat, Folder, Project, Saved } from './types';
 
-export interface Row { t: string; v?: string; c?: string; st?: 'todo' | 'prog' | 'done'; w?: number }
+/** sub is a muted line under the row */
+export interface Row { sub?: string; t: string; v?: string; c?: string; st?: 'todo' | 'prog' | 'done'; w?: number }
 /** b is the answer, s the muted line after it; go opens the page it came from; next are questions to ask from here;
- *  miss: it didn't understand, or doesn't have it */
-export interface Answer { b: string; s?: string; rows?: Row[]; go?: [string, string]; next?: string[]; ctx?: Ctx; miss?: boolean }
+ *  miss: it didn't understand, or doesn't have it; changes: it's a card of changes, waiting for Apply (lib/change.ts) */
+export interface Answer { b: string; s?: string; rows?: Row[]; go?: [string, string]; next?: string[]; ctx?: Ctx; miss?: boolean; changes?: Change[] }
 export interface Now { T: number; nowH: number }
 /** what isn't in the saved state: the notes on the Ideas board, and each wall with how much hangs on it */
 export interface Extra { ideas: string[]; walls: [string, number][] }
@@ -32,10 +34,10 @@ export function stem(w: string) {
   return (s.length < 3 ? w : s).replace(/([bdgmnprt])\1$/, '$1');
 }
 /** the words that say what it's about: no asking words, no small numbers */
-const stems = (s: string) => [...new Set(words(s).filter(w => !STOP.has(w) && !/^\d{1,3}$/.test(w)).map(stem))];
+export const stems = (s: string) => [...new Set(words(s).filter(w => !STOP.has(w) && !/^\d{1,3}$/.test(w)).map(stem))];
 
 // one letter wrong, missing, extra or swapped counts as 1
-function apart(a: string, b: string, max: number) {
+export function apart(a: string, b: string, max: number) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let p2: number[] = [], p = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -127,7 +129,7 @@ function titles(d: Saved): Title[] {
 interface Step { t: string; v: string; part: string; days?: number[] }
 const stepsIn = (d: Saved): Step[] => d.archive.folders.flatMap(f => planOf(d, f.id).flatMap(p => p.steps.filter(s => !isHeading(s)).map(s => ({ t: s[0], v: s[1], part: p.name, days: p.days }))));
 /** the items that share the most words with the question; none if they share none */
-function closest<T>(items: T[], name: (x: T) => string, about: string[]): T[] {
+export function closest<T>(items: T[], name: (x: T) => string, about: string[]): T[] {
   let top = 0;
   const hits = items.map(x => { const has = stems(name(x)), n = about.filter(w => has.includes(w)).length; top = Math.max(top, n); return n; });
   return top ? items.filter((_, i) => hits[i] === top) : [];
@@ -144,7 +146,7 @@ function kindOf(d: Saved, q: string, rest: string): Kind | undefined {
   const steps = closest(stepsIn(d), s => s.t, about).length > 0;
   if ((n <= 3 && has(/^(hi+|hey|hello|yo|namaste|good (morning|afternoon|evening))\b/)) || has(/\bwhat can (you|i)\b|^help\b|\bwho are you\b|\bwhat are you\b|\bhow do(es)? (you|this|it) work\b/)) return 'help';
   if (n <= 4 && has(/^(thanks?|thank you|thx|ok|okay|great|cool|nice)\b/)) return 'thanks';
-  if (has(/^(please |pls |can you |could you )*(add|create|delete|remove|mark|tick|untick|rename|move|remind|set|change|edit)\b/)) return 'write';
+  if (has(/^(please |pls |can you |could you )*(add|make|stop|cancel|put|schedule|create|delete|remove|mark|tick|untick|rename|move|remind|set|change|edit)\b/)) return 'write';
   if (has(/\bat \d{1,2}(:\d\d)? ?(am|pm)\b/)) return 'at';
   if (has(/\blast time\b|\bwhen did i last\b|\bhow long since\b|\bwhen (was|did) .*\blast\b/)) return 'last';
   if (has(/\bstreaks?\b|\bin a row\b/)) return 'streak';
@@ -348,9 +350,9 @@ export function ask(d: Saved, now: Now, raw: string, extra: Extra = { ideas: [],
   const cat = catIn(d, rest), about = q === rest ? q : q + ' ' + rest;
   const make = (): Answer | null => {
     switch (kind) {
-      case 'help': return { b: 'Ask me about your tasks, hours, calendar, workouts, books or projects.', s: 'I read what’s saved in Tessera and count it. I can’t change anything.', next: starters(d, now) };
+      case 'help': return { b: 'Ask me about your tasks, hours, calendar, workouts, books or projects, or tell me what to change.', s: '“Add stretching every day”, “dentist tomorrow 4 to 5 pm”, or paste a whole gym week. You see each change before it’s saved.', next: starters(d, now) };
       case 'thanks': return { b: 'Any time.' };
-      case 'write': return { b: 'I can only read.', s: 'Add and tick tasks in Today, and I’ll count them.', go: GO.today };
+      case 'write': return { miss: true, b: 'I couldn’t tell what to change.', s: 'Say it like “add stretching every Monday”, “remove stretching” or “move dentist to Friday 5 pm”.' };
       case 'at': {
         const m = /\bat (\d{1,2})(?::(\d\d))? ?(am|pm)\b/.exec(q)!, h = (+m[1] % 12) + (m[3] === 'pm' ? 12 : 0), D = (range || oneDay(T, T)).from, c = d.cats.find(x => x.id === hoursOn(d, D)[h]), ev = eventsOn(d, D).find(e => e.s < h + 1 && e.e > h);
         const at = `at ${fmtHour(h)} ${oneDay(D, T).say}`;
