@@ -11,8 +11,8 @@ import type { Saved, Task } from '../lib/types';
 import { Bento, Copy, LinkTile } from '../ui/motion';
 import { CountUp } from '../ui/CountUp';
 import { Strip, Ticks } from '../ui/Strip';
-import { Check } from '../ui/icons';
-import { openDataCard } from '../ui/DataCard';
+import { Check, Mark } from '../ui/icons';
+import { openAsk } from '../ui/Ask';
 import { useWallSummary } from './wall/store';
 
 // what the Ideas board holds (the board saves itself in this browser); null until it has been opened once
@@ -128,11 +128,11 @@ export function Home() {
         <div className="stk" style={{ background: '#A8DAFF', left: 130, bottom: -44, ['--r' as string]: '6deg', zIndex: 2 }} />
         <div className="stk" style={{ background: '#FFB8D1', left: 236, bottom: -30, ['--r' as string]: '-3deg' }} />
       </LinkTile>
-      {/* the badge lands last, where the four tiles meet */}
-      <motion.button className="badge" title="Your data and backups" aria-label="Your data and backups" onClick={e => openDataCard(e.currentTarget)}
+      {/* the badge lands last, where the four tiles meet; it opens Ask */}
+      <motion.button className="badge" title="Ask Tessera" aria-label="Ask Tessera" onClick={e => openAsk(e.currentTarget)}
         variants={{ hidden: { opacity: 0, scale: 0.6 }, show: { opacity: 1, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 22, delay: 0.32 } } }}
         whileHover={{ scale: 1.05, transition: { duration: 0.2 } }}>
-        <span className="mark"><i /><i /><i /><i /></span><b>Tessera</b>
+        <Mark />
       </motion.button>
     </Bento>
   );

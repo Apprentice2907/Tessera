@@ -1,5 +1,5 @@
 // Tessera · your data: where it's saved, the daily backups, a copy to keep, and putting one back.
-// It opens from the Home badge and from Review's "Backups" button.
+// It opens from Review's "Backups" button.
 import { useEffect, useRef, useState } from 'react';
 import { PopTop } from './Pop';
 import { closePop, openPop, toast } from '../store/ui';

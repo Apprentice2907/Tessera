@@ -18,18 +18,30 @@ export interface Routine { id: string; cal: CalId; title: string; months: Record
 /** a one-off task, from Today, the widget or the Calendar */
 export interface OneOff { id: string; day: number; cal: CalId; title: string; s?: number; time?: string; url?: string }
 
-/** hours filled in from a finished task ('YYYY-MM-DD|hour' → this); a stamp from Review is { id: 'stamp', cat, prev } */
-export interface AutoHour { id: string; cat: string; prev?: string | null }
+/** hours filled in from a finished task ('YYYY-MM-DD|hour' → this); a stamp from Review is { id: 'stamp', cat, prev };
+ *  guess: the folder's usual time, used as the day had no hours of its own */
+export interface AutoHour { id: string; cat: string; prev?: string | null; guess?: boolean }
 
-export interface Folder { id: string; name: string; ground: string; kind: 'month' | 'projects'; cat?: string; created: string }
+/** of: a projects folder whose files are books. rest: the weekdays its plan leaves empty. usual: a planned monthly folder's usual hours [from, to], for a day you tick its task and fill in no hours */
+export interface Folder { id: string; name: string; ground: string; kind: 'month' | 'projects'; cat?: string; created: string; usual?: [number, number]; rest?: number[]; of?: 'books' }
 export interface Project {
-  id: string; folder: string; name: string; created: string; status: 'ACTIVE' | 'PAUSED' | string;
+  id: string; folder: string; name: string; created: string; status: 'ACTIVE' | 'PAUSED' | 'DONE' | string;
+  ended?: string; // the day it was completed
   tagline: string; about: string; note: string;
   plan: [number | boolean, string][];
   entries: [string, string][];
 }
 export interface MonthNote { note: string; also: [string, string][] }
-export interface Archive { folders: Folder[]; projects: Record<string, Project>; months: Record<string, MonthNote> }
+/** one part of a planned day: its minutes, and what's in it as [what, how much]. days: the weekdays (getDay) it's for; without it, every day.
+ *  extra: done through the day, outside the session: it's filed when the task of the same name is ticked, and takes no hours */
+export interface PlanPart { id: string; name: string; min: number; steps: [string, string][]; note?: string; days?: number[]; extra?: boolean }
+/** what a day was made of, copied from the plan when the day got its hours; mine: you changed it, so it stays as you left it */
+export interface DayLog { parts: PlanPart[]; mine?: boolean }
+export interface Archive {
+  folders: Folder[]; projects: Record<string, Project>; months: Record<string, MonthNote>;
+  plans: Record<string, PlanPart[]>; // folder id → its plan
+  logs: Record<string, DayLog>;      // "folderId|YYYY-MM-DD" → that day
+}
 
 export type HourCells = (string | null)[];
 

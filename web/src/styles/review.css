@@ -47,6 +47,8 @@ button.chip { cursor: pointer; }
 .rv-new:active { transform: scale(.97); }
 .rv .chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 9px; background: rgba(17, 17, 19, .07); color: var(--ink-2); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .rv .chip.live { background: var(--ink); color: var(--lime); }
+.done-tick { position: absolute; left: var(--pad); bottom: 14px; display: flex; align-items: center; gap: 9px; height: 32px; font-size: 14.5px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.done-tick:hover, .done-tick.on { color: var(--ink); }
 
 /* ---------- a folder: the back with its tab, files sticking out, the front flap ---------- */
 .fd { display: block; text-decoration: none; color: inherit; perspective: 1400px; }
@@ -269,3 +271,77 @@ a.fl:focus-visible .fl-body { outline: 3px solid var(--ink); outline-offset: 2px
 .bars div { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; height: 100%; min-height: 0; }
 .bars i { display: block; flex: none; border-radius: 8px; background: rgba(255, 255, 255, .92); min-height: 4px; }
 .bars small { font-size: 12px; font-weight: 700; text-align: center; color: rgba(255, 255, 255, .85); }
+
+/* ---------- a day of a monthly folder, and its plan (Day.tsx) ---------- */
+.rv-day { grid-template-areas: "head parts parts parts" "time parts parts parts" "time parts parts parts"; }
+.rv a.chip { text-decoration: none; }
+.rv a.chip:hover { background: rgba(17, 17, 19, .13); }
+.fd.open .hd-top .chip { height: 30px; background: rgba(255, 255, 255, .9); color: var(--ink); }
+.rv-time { display: flex; flex-direction: column; }
+.rv-split { position: absolute; left: var(--pad); right: var(--pad); top: 84px; bottom: 62px; display: grid; align-content: start; gap: 11px; overflow-y: auto; scrollbar-width: none; }
+.rv-time.wk .rv-split { top: 134px; }
+.rv-split div { display: grid; gap: 3px; min-width: 0; }
+.rv-split span { font-size: 13.5px; font-weight: 700; line-height: 1.25; color: var(--c1); }
+.rv-split small { font-size: 12.5px; color: var(--c2); }
+.rv-split i { display: block; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--c1) 20%, transparent); overflow: hidden; }
+.rv-split i b { display: block; height: 100%; border-radius: inherit; background: var(--c1); }
+.rv-wds { position: absolute; left: var(--pad); right: var(--pad); top: 84px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.rv-wds button { position: relative; height: 34px; border-radius: 10px; font-size: 12.5px; font-weight: 700; color: var(--c1); background: color-mix(in srgb, var(--c1) 14%, transparent); }
+.rv-wds button.on { background: var(--c1); color: var(--ink); }
+/* a weekday with a part of its own */
+.rv-wds button.own::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+.rv-parts { display: grid; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); gap: var(--gap); min-width: 0; min-height: 0; overflow-y: auto; border-radius: var(--radius); scrollbar-width: none; }
+.rv-parts::-webkit-scrollbar { display: none; }
+.rv-parts > div { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; min-height: 100%; }
+.pt { position: relative; flex: 1 0 auto; padding: 18px var(--pad); border-radius: var(--radius); color: var(--c1); }
+.pt > .hd-ico { position: absolute; right: 14px; top: 14px; background: rgba(17, 17, 19, .06); }
+.pt h3 { margin-right: 34px; font-size: 17px; font-weight: 400; line-height: 1.25; letter-spacing: -.015em; }
+.pt h3 span, .pt p { color: var(--c2); }
+.pt ul { display: grid; margin-top: 10px; list-style: none; }
+.pt li { display: flex; justify-content: space-between; gap: 14px; padding: 6px 0; border-top: 1px solid rgba(17, 17, 19, .08); font-size: 13.5px; line-height: 1.3; }
+.pt li b { flex: none; max-width: 52%; text-align: right; }
+.pt li.h { padding-top: 12px; border-top: 0; font-weight: 700; color: var(--c2); }
+.pt li.h + li { border-top: 0; }
+.pt li:first-child { border-top: 0; }
+.pt li.h:first-child { padding-top: 2px; }
+.pt p { margin-top: 8px; font-size: 12.5px; line-height: 1.4; }
+.pt a.label, .pt button.label { margin-top: 14px; text-decoration: none; }
+.pt-form { display: grid; gap: 8px; }
+.pt-form input, .pt-form textarea { width: 100%; min-width: 0; padding: 0 11px; height: 36px; border: 0; border-radius: 11px; background: #fff; box-shadow: 0 0 0 1px rgba(17, 17, 19, .12); color: var(--ink); font: inherit; font-size: 13.5px; outline: none; }
+.pt-form textarea { height: auto; padding: 9px 11px; line-height: 1.5; resize: vertical; }
+.pt-form input:focus, .pt-form textarea:focus { box-shadow: 0 0 0 2px var(--ink); }
+.pt-top { display: flex; gap: 8px; }
+.pt-top > input { flex: 1; font-weight: 700; }
+.pt-top label { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c2); }
+.pt-top label input { width: 52px; text-align: right; font-weight: 700; }
+.pt-form .pseg { justify-self: start; }
+.pt-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pt-acts .hd-btn { flex: 0 0 auto; padding: 0 12px; }
+.pt-acts .hd-ico { height: 36px; margin-right: auto; }
+/* the month's report lists the last days filed */
+.rv-filed { position: absolute; left: var(--pad); right: var(--pad); top: 60px; display: grid; }
+.rv-filed a { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid color-mix(in srgb, var(--c1) 22%, transparent); color: var(--c1); font-size: 14px; text-decoration: none; }
+.rv-filed a:first-child { border-top: 0; }
+.rv-filed a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.rv-filed b { flex: none; width: 52px; }
+.rv-filed span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-filed small { font-size: 13px; color: var(--c2); }
+@media (max-width: 1080px), (max-height: 600px) {
+  .bento > .rv-parts { grid-area: auto !important; grid-column: 1 / -1 !important; grid-row: span 4; overflow: visible; }
+  .bento.rv-day { grid-auto-rows: auto; }
+  .rv-day > .tile { min-height: 230px; }
+  .rv-day > .tile.tall { min-height: 474px; }
+}
+@media (max-width: 640px) {
+  .rv-parts { grid-template-columns: minmax(0, 1fr); }
+  .rv-parts > div { min-height: 0; }
+}
+/* the plan's usual time, at the foot of its header */
+.rv-usual { position: absolute; left: var(--pad); right: var(--pad); bottom: 16px; display: grid; justify-items: start; gap: 7px; }
+.rv-usual .ptimes input { height: 32px; }
+.rv-usual small { font-size: 12.5px; color: var(--c2); }
+.rv-time .label.ghost { color: var(--c1); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c1) 45%, transparent); }
+.rv-time .label.ghost:hover { box-shadow: inset 0 0 0 1.5px var(--c1); }
+.pt-form small { font-size: 12.5px; color: var(--c2); }
+.pt-form .pdays button { background: #fff; }
+.pt-form .pdays button.on { background: var(--ink); }

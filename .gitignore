@@ -21,3 +21,7 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Claude session state (local only)
+/STATUS.md
+/LOG.md

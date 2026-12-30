@@ -7,15 +7,13 @@ import { useData, update } from '../store/data';
 import { monthSoFar, useClock } from '../store/clock';
 import { setUI, toast, useUI, reducedMotion } from '../store/ui';
 import { paintHour } from '../store/rules';
-import { CAT_PALETTE, catOf, hoursOn } from '../lib/data';
+import { catOf, freePalette, hoursOn } from '../lib/data';
 import { DAY_NAMES, MONTHS, dateOf } from '../lib/dates';
 import type { Cat } from '../lib/types';
 import { Bento, Copy, Tile, EASE } from '../ui/motion';
 import { CountUp } from '../ui/CountUp';
 import { Strip, Ticks } from '../ui/Strip';
 import { Del, Tick } from '../ui/icons';
-
-const freePalette = (cats: Cat[]) => CAT_PALETTE.filter(p => !cats.some(c => c.solid === p.solid));
 
 function StatTile({ c, area, g, tot, days, mon }: { c: Cat; area: string; g: string; tot: Record<string, number>; days: number; mon: string }) {
   const h = tot[c.id] || 0;
@@ -161,7 +159,7 @@ function NewCat({ pi }: { pi: number }) {
     toast(`Added ${v}. Click an hour to paint it.`);
   };
   return (
-    <motion.form className="cnew" id="cat-form" autoComplete="off" ref={form} onSubmit={submit}
+    <motion.form className={'cnew' + (pal.length > 8 ? ' two' : '')} id="cat-form" autoComplete="off" ref={form} onSubmit={submit}
       initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8, transition: { duration: 0.15 } }} transition={{ duration: 0.25, ease: EASE }}
       onKeyDown={e => { if (e.key === 'Escape') setUI({ newCat: null }); }}
       onBlur={() => setTimeout(() => { if (form.current && !form.current.contains(document.activeElement) && !(name.current?.value || '').trim()) setUI({ newCat: null }); }, 120)}>

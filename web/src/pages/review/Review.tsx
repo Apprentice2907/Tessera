@@ -1,15 +1,16 @@
 // Tessera · Review: the archive. Your folders, each a stack of files, newest at the front:
 //   a monthly folder opens a file for every month and fills it in from one Hours category;
-//   a projects folder holds a file per project, with its plan, its notes and a page a week.
+//   a projects folder holds a file per project (or per book), with its plan, its notes and a page a week.
 // Folder → files → documents, every level a bento grid. Moving between levels morphs: the folder you open becomes the
 // cover of the next level, the file you open becomes its header (Motion shared layout); the rest slides in after it.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { AnimatePresence, motion, type TargetAndTransition } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useData, update } from '../../store/data';
 import { clock, useClock } from '../../store/clock';
 import { closePop, openPop, toast } from '../../store/ui';
-import { newProject, toggleCatDay } from '../../store/rules';
+import { newProject, setCompleted, toggleCatDay } from '../../store/rules';
+import { logOf, nameOf, planOf } from '../../lib/plan';
 import { FOLDER_LOOKS, catHours, catOf, folderById, lookOf, monthNoteOf, projectsIn, streak } from '../../lib/data';
 import { DAY_NAMES, MON3, MONTHS, dateOf, dayIdx, fromKey, keyOf, monthKey, monthLabel, plural, shortDate, weekStart } from '../../lib/dates';
 import type { Archive, Folder, Project, Saved } from '../../lib/types';
@@ -17,32 +18,20 @@ import { EASE } from '../../ui/motion';
 import { CountUp } from '../../ui/CountUp';
 import { PopTop } from '../../ui/Pop';
 import { openDataCard } from '../../ui/DataCard';
-import { Arrow, Bin, Pencil, Tick } from '../../ui/icons';
+import { Arrow, Pencil, Tick } from '../../ui/icons';
+import { DayDocs, PlanDocs, planLabel } from './Day';
+import { BOX, Back, Copy, Head, MORPH, POS, SureDelete, Tile, href, mark, niceDate, rvIn, tabOf, vt, type Anim } from './shared';
 
 const TICKSVG = <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5 L5.8 10.5 L11.5 3.8" /></svg>;
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
-const mark = (s: string) => (/[.!?…]$/.test(s) ? s : s + '.');
-// during a morph the box stretches; what's written in it only moves (layout="position"), so words never squash
-const MORPH = { layout: { duration: 0.5, ease: EASE } };
-const BOX = { layout: true, transition: MORPH } as const;
-const POS = { layout: 'position', transition: MORPH } as const;
 const LIFT = { lift: { y: -3, transition: { duration: 0.3, ease: EASE } } };
 const FLAP = { lift: { rotateX: -11, boxShadow: '0 -20px 34px -18px rgba(0, 0, 0, .55)', transition: { duration: 0.5, ease: EASE } } };
-const Copy = ({ b, s }: { b: string; s?: ReactNode }) => <motion.div className="copy" {...POS}><b>{mark(b)}</b> <span>{s}</span></motion.div>;
 const Ck = ({ on = true }: { on?: boolean }) => <span className={'ck' + (on ? '' : ' no')}>{on ? TICKSVG : null}</span>;
-const href = (id: string) => (id === 'root' ? '#/review' : '#/review/' + id);
-const Back = ({ id, label }: { id: string; label: string }) => <motion.a className="rv-back" href={href(id)} {...POS}><Arrow />{label}</motion.a>;
-const vt = (id: string) => 'rv-' + id;
-
-// how things arrive: tiles rise in order, files slide out of the folder they came from, a new file drops in at the front
-type Anim = { initial: TargetAndTransition; animate: TargetAndTransition };
-const rvIn = (ms: number): Anim => ({ initial: { opacity: 0, y: 16, scale: 0.985 }, animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.55, ease: EASE, delay: ms / 1000 } } });
 const rvPull = (ms: number): Anim => ({ initial: { opacity: 0, x: -48, rotate: -1.5 }, animate: { opacity: 1, x: 0, rotate: 0, transition: { duration: 0.6, ease: EASE, delay: ms / 1000 } } });
 const rvFresh: Anim = { initial: { opacity: 0, y: -28, scale: 0.94 }, animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.7, ease: EASE } } };
 const still: Anim = { initial: {}, animate: {} };
 
 // ---------- dates ----------
-const niceDate = (s: string) => { const D = dayIdx(fromKey(s)), T = clock().T; return D === T ? 'today' : D === T - 1 ? 'yesterday' : shortDate(D); };
 const thisMonth = () => monthKey(clock().today);
 const monthDays = (ym: string) => { const [y, m] = ym.split('-').map(Number), first = dayIdx(new Date(y, m - 1, 1)); return Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => first + i); };
 const monthName = (ym: string) => MONTHS[+ym.slice(5) - 1];
@@ -55,21 +44,29 @@ function monthsOf(f: Folder) {
 }
 
 // ---------- what is where ----------
-// #/review → the archive; #/review/<folder id> → a folder; #/review/<file id> → a project ('p…') or a month ('<folder id>@YYYY-MM')
-type Level = { kind: 'root'; id: 'root' } | { kind: 'folder'; id: string; f: Folder } | { kind: 'project'; id: string; p: Project; f: Folder } | { kind: 'month'; id: string; f: Folder; ym: string };
+// #/review → the archive; #/review/<folder id> → a folder; #/review/<file id> → a project ('p…') or a month ('<folder id>@YYYY-MM');
+// in a monthly folder, '<folder id>@YYYY-MM-DD' is a day of it and '<folder id>@plan' its plan
+type Level = { kind: 'root'; id: 'root' } | { kind: 'folder'; id: string; f: Folder } | { kind: 'project'; id: string; p: Project; f: Folder } | { kind: 'month'; id: string; f: Folder; ym: string }
+  | { kind: 'day'; id: string; f: Folder; D: number } | { kind: 'plan'; id: string; f: Folder };
 function levelOf(a: Archive, id: string): Level {
   const f = folderById(a, id); if (f) return { kind: 'folder', id, f };
   const p = a.projects[id]; if (p && folderById(a, p.folder)) return { kind: 'project', id, p, f: folderById(a, p.folder)! };
   const m = /^(.+)@(\d{4}-\d{2})$/.exec(id), mf = m && folderById(a, m[1]);
   if (m && mf && mf.kind === 'month' && monthsOf(mf).includes(m[2])) return { kind: 'month', id, f: mf, ym: m[2] };
+  const x = /^(.+)@(plan|\d{4}-\d{2}-\d{2})$/.exec(id), xf = x && folderById(a, x[1]);
+  if (x && xf && xf.kind === 'month') {
+    if (x[2] === 'plan') return { kind: 'plan', id, f: xf };
+    const D = dayIdx(fromKey(x[2])); if (keyOf(D) === x[2]) return { kind: 'day', id, f: xf, D };
+  }
   return { kind: 'root', id: 'root' };
 }
-const tabOf = (f: Folder) => f.name.replace(/[^a-z0-9]/gi, '').slice(0, 3).toUpperCase().padEnd(3, 'X') + '-' + f.created.slice(2, 4);
 const catName = (d: Saved, f: Folder) => catOf(d, f.cat)?.name || 'a deleted category';
 type File = { id: string; ym: string; name: string; p?: undefined } | { id: string; p: Project; name: string; ym?: undefined };
 const filesOf = (a: Archive, f: Folder): File[] => (f.kind === 'month'
   ? monthsOf(f).map(ym => ({ id: `${f.id}@${ym}`, ym, name: monthName(ym) }))
   : projectsIn(a, f).sort((x, y) => (x.created === y.created ? (x.id < y.id ? 1 : -1) : x.created < y.created ? 1 : -1)).map(p => ({ id: p.id, p, name: p.name })));
+const nounOf = (f: Folder) => (f.of === 'books' ? 'book' : 'project');
+const stateName = (p: Project) => (p.status === 'ACTIVE' ? 'Active' : p.status === 'DONE' ? 'Completed' : 'Paused');
 const lastUpdate = (ps: Project[]) => ps.reduce((m, p) => p.entries.reduce((n, e) => (e[0] > n ? e[0] : n), m), '');
 
 // a month of one category: days so far, days with any hours, the hours, the longest run of days in a row
@@ -88,28 +85,31 @@ function facts(d: Saved, f: Folder) {
       label: `${run}-day streak`, big: [String(st.hours), 'h', `${monthName(thisMonth())} so far`], ev: ['Days', `${st.active} of ${st.days}`],
     };
   }
-  const ps = projectsIn(d.archive, f), active = ps.filter(p => p.status === 'ACTIVE').length, last = lastUpdate(ps);
+  const ps = projectsIn(d.archive, f), active = ps.filter(p => p.status === 'ACTIVE').length, last = lastUpdate(ps), books = f.of === 'books', done = ps.filter(p => p.status === 'DONE').length;
   return {
-    sub: ps.length ? `${WORDS[ps.length] || ps.length} ${ps.length === 1 ? 'project' : 'projects'}.` : 'No projects yet.',
-    lines: ps.length ? filesOf(d.archive, f).slice(0, 3).map(x => x.name) : ['Start one inside', 'or log an update from Today'],
-    label: `${active} active`, big: [String(active), '/' + ps.length, 'Active'], ev: ['Last update', last ? niceDate(last) : 'None yet'],
+    sub: ps.length ? `${WORDS[ps.length] || ps.length} ${nounOf(f)}${ps.length === 1 ? '' : 's'}.` : `No ${nounOf(f)}s yet.`,
+    lines: ps.length ? filesOf(d.archive, f).slice(0, 3).map(x => x.name) : books ? ['Add one inside'] : ['Start one inside', 'or log an update from Today'],
+    open: books ? filesOf(d.archive, f).slice(0, 3).filter(x => x.p?.status !== 'DONE').map(x => x.name) : [],
+    label: books ? `Reading ${active}` : `${active} active`, big: [String(books ? done : active), '/' + ps.length, books ? 'Completed' : 'Active'], ev: ['Last update', last ? niceDate(last) : 'None yet'],
   };
 }
 
 // ---------- days of a month, as squares lit by hours ----------
 function Cal({ d, f, ym, cls, labels, stampable }: { d: Saved; f: Folder; ym: string; cls: string; labels?: boolean; stampable?: boolean }) {
-  const L = lookOf(f), days = monthDays(ym), lead = (((days[0] % 7) + 7) % 7), T = clock().T;
+  const L = lookOf(f), days = monthDays(ym), lead = (((days[0] % 7) + 7) % 7), T = clock().T, go = useNavigate(), plan = planOf(d, f.id).length > 0;
   const stamp = (D: number) => {
     const on = update(dr => toggleCatDay(dr, f.cat!, D));
     toast(on ? `Added an hour of ${catName(d, f)} to ${shortDate(D)}, in Hours too` : `Cleared ${catName(d, f)} from ${shortDate(D)}`);
   };
   return (
-    <motion.div className={'cal ' + cls} {...POS} style={{ ['--a1' as string]: L.a[0], ['--a2' as string]: L.a[1], ['--a3' as string]: L.a[2], ['--a4' as string]: L.a[3] }} aria-hidden={stampable ? undefined : true}>
+    <motion.div className={'cal ' + cls} {...POS} style={{ ['--a1' as string]: L.a[0], ['--a2' as string]: L.a[1], ['--a3' as string]: L.a[2], ['--a4' as string]: L.a[3] }} aria-hidden={labels ? undefined : true}>
       {Array.from({ length: lead }, (_, i) => <i key={'x' + i} className="x" />)}
       {days.map(D => {
         if (D > T) return <i key={D} className="f" />;
         const h = catHours(d, f.cat, D), v = !h ? '' : h === 1 ? 'l1' : h === 2 ? 'l2' : h <= 4 ? 'l3' : 'l4', n = dateOf(D).getDate();
-        const act = stampable ? { 'data-d': D, role: 'button', tabIndex: 0, 'aria-label': `${MON3[dateOf(D).getMonth()]} ${n}, ${h ? plural(h, 'hour') : 'nothing'}`, onClick: () => stamp(D), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stamp(D); } } } : {};
+        // a day that has a record, or could take one from the plan, opens; any other day gets an hour or loses it
+        const opens = labels && (!!logOf(d, f.id, D) || (!!h && plan)), pick = () => (opens ? go(`/review/${f.id}@${keyOf(D)}`) : stamp(D));
+        const act = stampable || opens ? { 'data-d': D, role: 'button', tabIndex: 0, 'aria-label': `${MON3[dateOf(D).getMonth()]} ${n}, ${h ? plural(h, 'hour') : 'nothing'}`, onClick: pick, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } } } : {};
         return <i key={D} className={v} {...act}>{labels && h ? <em>{h}h</em> : null}</i>;
       })}
     </motion.div>
@@ -148,7 +148,7 @@ function FolderTile({ d, f, i, from }: { d: Saved; f: Folder; i: number; from: s
       <span className="fd-sheets">{files.slice(0, many).map((s, k) => <span key={s.id} className="sheet" style={{ ['--k' as string]: k }}><i>{f.kind === 'month' ? s.name.slice(0, 3) : s.name.length > 10 ? s.name.split(' ')[0].slice(0, 10) : s.name}</i></span>).reverse()}</span>
       <motion.span className={'fd-front ' + L.g} {...BOX} variants={FLAP}>
         <Copy b={f.name} s={x.sub} />
-        {roomy && <motion.div className="prof" {...POS}>{x.lines.map(l => <div key={l}><Ck />{l}</div>)}<span className="label">{x.label}</span></motion.div>}
+        {roomy && <motion.div className="prof" {...POS}>{x.lines.map(l => <div key={l}><Ck on={!x.open?.includes(l)} />{l}</div>)}<span className="label">{x.label}</span></motion.div>}
         <motion.span className="stat" {...POS}>{x.big[0]}<small>{x.big[1]}</small></motion.span>
         <motion.span className="aside" {...POS}>{x.big[2]}<small>{x.ev[0]}: {x.ev[1]}</small></motion.span>
       </motion.span>
@@ -179,7 +179,7 @@ function Root({ d, from }: { d: Saved; from: string | null }) {
 function FolderCard({ f }: { f: Folder | null }) {
   const d = useData.getState().d, go = useNavigate();
   const used = d.archive.folders.map(x => x.ground);
-  const [kind, setKind] = useState<'month' | 'projects'>(f ? f.kind : 'month');
+  const [kind, setKind] = useState<'month' | 'projects' | 'books'>(f ? f.of || f.kind : 'month');
   const [cat, setCat] = useState<string | undefined>(f ? f.cat : d.cats[0]?.id);
   const [ground, setGround] = useState(f ? f.ground : Object.keys(FOLDER_LOOKS).find(g => !used.includes(g)) || 'green');
   const [name, setName] = useState(f ? f.name : ''), touched = useRef(!!f), input = useRef<HTMLInputElement>(null);
@@ -200,14 +200,14 @@ function FolderCard({ f }: { f: Folder | null }) {
       closePop(); toast('Saved'); return;
     }
     const id = 'f' + Date.now().toString(36);
-    update(dr => { dr.archive.folders.push({ id, name: v, ground, kind, ...(kind === 'month' ? { cat } : {}), created: keyOf(clock().T) }); });
+    update(dr => { dr.archive.folders.push({ id, name: v, ground, kind: kind === 'month' ? 'month' : 'projects', ...(kind === 'month' ? { cat } : kind === 'books' ? { of: 'books' as const } : {}), created: keyOf(clock().T) }); });
     closePop(); go('/review/' + id);
-    toast(kind === 'month' ? `${v} is open. Its first file is ${monthName(thisMonth())}` : `${v} is open. Start your first project in it`);
+    toast(kind === 'month' ? `${v} is open. Its first file is ${monthName(thisMonth())}` : `${v} is open. Start your first ${kind === 'books' ? 'book' : 'project'} in it`);
   };
   return <>
     <PopTop label={f ? 'Folder' : 'New folder'} />
     <input className="ptitle" id="nf-name" ref={input} value={name} onChange={e => typed(e.target.value)} placeholder="e.g. Gym, Coding, Side projects" maxLength={32} aria-label="Name" autoComplete="off" onKeyDown={e => { if (e.key === 'Enter') make(); }} />
-    {!f && <><div className="plabel">Kind</div><span className="pseg"><button type="button" className={kind === 'month' ? 'on' : ''} onClick={() => setKind('month')}>A file a month</button><button type="button" className={kind === 'projects' ? 'on' : ''} onClick={() => setKind('projects')}>Projects</button></span></>}
+    {!f && <><div className="plabel">Kind</div><span className="pseg"><button type="button" className={kind === 'month' ? 'on' : ''} onClick={() => setKind('month')}>A file a month</button><button type="button" className={kind === 'projects' ? 'on' : ''} onClick={() => setKind('projects')}>Projects</button><button type="button" className={kind === 'books' ? 'on' : ''} onClick={() => setKind('books')}>Books</button></span></>}
     <div className="plabel" hidden={kind !== 'month'}>Fills in from these hours</div>
     <div className="pcats" hidden={kind !== 'month'} role="radiogroup" aria-label="Hours category">
       {d.cats.map(c => <button key={c.id} type="button" className={c.id === cat ? 'on' : ''} style={{ ['--cs' as string]: c.solid }} role="radio" aria-checked={c.id === cat} onClick={() => { setCat(c.id); touched.current = true; }}>{c.name}<i className="tick"><Tick /></i></button>)}
@@ -221,13 +221,6 @@ function FolderCard({ f }: { f: Folder | null }) {
 }
 const folderPop = (anchor: HTMLElement, f: Folder | null) => openPop(anchor, <FolderCard f={f} />, true);
 
-/** a delete button that asks once more (a second click within three seconds) */
-function SureDelete({ label, go }: { label: string; go: () => void }) {
-  const [sure, setSure] = useState(false);
-  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 3000); return () => clearTimeout(t); }, [sure]);
-  return <button className={'hd-ico' + (sure ? ' sure' : '')} title={sure ? 'Click again to delete' : 'Delete'} aria-label={`Delete ${label}`} onClick={() => (sure ? go() : setSure(true))}>{sure ? 'Delete?' : <Bin />}</button>;
-}
-
 // ---------- 2. a folder, opened: its cover, then its files ----------
 function Cover({ d, f }: { d: Saved; f: Folder }) {
   const L = lookOf(f), x = facts(d, f), files = filesOf(d.archive, f), go = useNavigate();
@@ -236,6 +229,8 @@ function Cover({ d, f }: { d: Saved; f: Folder }) {
       dr.archive.folders = dr.archive.folders.filter(y => y.id !== f.id);
       Object.values(dr.archive.projects).forEach(p => { if (p.folder === f.id) delete dr.archive.projects[p.id]; });
       Object.keys(dr.archive.months).forEach(k => { if (k.startsWith(f.id + '|')) delete dr.archive.months[k]; });
+      Object.keys(dr.archive.logs).forEach(k => { if (k.startsWith(f.id + '|')) delete dr.archive.logs[k]; });
+      delete dr.archive.plans[f.id];
     });
     go('/review'); toast(`Deleted ${f.name}`);
   };
@@ -244,9 +239,9 @@ function Cover({ d, f }: { d: Saved; f: Folder }) {
       <motion.span className={'fd-back ' + L.g} {...BOX}><motion.span className="fd-tab" {...POS}>{tabOf(f)}</motion.span></motion.span>
       <motion.div className={'fd-front ' + L.g} {...BOX}>
         <Back id="root" label="Archive" />
-        <motion.div className="hd-top" {...POS}><button className="hd-ico" title="Change" aria-label={`Change ${f.name}`} onClick={e => folderPop(e.currentTarget, f)}><Pencil /></button><SureDelete label={f.name} go={del} /></motion.div>
+        <motion.div className="hd-top" {...POS}>{f.kind === 'month' && <a className="chip" href={`#/review/${f.id}@plan`}>{planLabel(d, f)}</a>}<button className="hd-ico" title="Change" aria-label={`Change ${f.name}`} onClick={e => folderPop(e.currentTarget, f)}><Pencil /></button><SureDelete label={f.name} go={del} /></motion.div>
         <Copy b={f.name} s={x.sub} />
-        <motion.div className="prof" {...POS}>{x.lines.map(l => <div key={l}><Ck />{l}</div>)}<span className="label">{x.label}</span></motion.div>
+        <motion.div className="prof" {...POS}>{x.lines.map(l => <div key={l}><Ck on={!x.open?.includes(l)} />{l}</div>)}<span className="label">{x.label}</span></motion.div>
         <motion.div className="cv-ev" {...POS}>
           <dl><div><dt>{x.ev[0]}</dt><dd>{x.ev[1]}</dd></div><div><dt>Files</dt><dd>{files.length}{files.length ? ` · newest ${files[0].name}` : ''}</dd></div><div><dt>Opened</dt><dd>{niceDate(f.created)}</dd></div></dl>
           <span className="cv-lab">{x.big[2]}</span>
@@ -268,7 +263,7 @@ function FileTile({ d, file, f, i, pos, anim }: { d: Saved; file: File; f: Folde
         <motion.span className={'fl-tab ' + L.g} {...POS} variants={LIFT}>{tabOf(f)}</motion.span>
         <motion.span className="fl-body" {...BOX}>
           <motion.span className={'own-cover ' + L.g} aria-hidden="true" {...BOX}><motion.b {...POS}>{p.name}</motion.b></motion.span>
-          <motion.span className="fl-card" {...POS}><Copy b={p.name} s={p.tagline || ''} /><span className="fl-meta"><span className={'chip ' + (p.status === 'ACTIVE' ? 'live' : '')}>{p.status === 'ACTIVE' ? 'Active' : 'Paused'}</span>{plural(ups, 'update')} · opened {niceDate(p.created)}</span></motion.span>
+          <motion.span className="fl-card" {...POS}><Copy b={p.name} s={p.tagline || ''} /><span className="fl-meta"><span className={'chip ' + (p.status === 'ACTIVE' ? 'live' : '')}>{stateName(p)}</span>{plural(ups, 'update')} · {p.ended ? `completed ${niceDate(p.ended)}` : `opened ${niceDate(p.created)}`}</span></motion.span>
         </motion.span>
       </motion.a>
     );
@@ -310,8 +305,8 @@ function NewFileTile({ f, i, style, onMade }: { f: Folder; i: number; style: CSS
   if (asking) return (
     <motion.section className="tile g-dots rv-next is-new asking" style={style}>
       <form className="rv-form" onSubmit={submit}>
-        <Copy b="New project" s="Name it. It goes to the front of the folder." />
-        <input ref={input} maxLength={40} autoComplete="off" placeholder="e.g. Portfolio site" aria-label="Name" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setAsking(false); } }} />
+        <Copy b={`New ${nounOf(f)}`} s="Name it. It goes to the front of the folder." />
+        <input ref={input} maxLength={40} autoComplete="off" placeholder={f.of === 'books' ? 'The book’s name' : 'e.g. Portfolio site'} aria-label="Name" onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); setAsking(false); } }} />
         <div className="rv-form-acts"><button type="button" className="hd-btn" onClick={() => setAsking(false)}>Cancel</button><button className="hd-btn dark">Create</button></div>
       </form>
     </motion.section>
@@ -319,7 +314,7 @@ function NewFileTile({ f, i, style, onMade }: { f: Folder; i: number; style: CSS
   return (
     <motion.section className="tile g-dots rv-next is-new" style={style} role="button" tabIndex={0} {...a} whileHover={{ y: -3 }}
       onClick={() => setAsking(true)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setAsking(true); } }}>
-      <Copy b="New project" s="It gets its own file, with a plan and a page a week, and goes to the front." /><span className="plus" aria-hidden="true">+</span>
+      <Copy b={`New ${nounOf(f)}`} s="It gets its own file, with a plan and a page a week, and goes to the front." /><span className="plus" aria-hidden="true">+</span>
     </motion.section>
   );
 }
@@ -390,16 +385,6 @@ function Shelf({ d, f, from }: { d: Saved; f: Folder; from: string | null }) {
 }
 
 // ---------- 3. a file, opened: its documents ----------
-function Head({ id, f, title, sub, tools, status, editing }: { id: string; f: Folder; title: string; sub: string; tools?: ReactNode; status?: ReactNode; editing?: ReactNode }) {
-  return (
-    <motion.section className="tile fl head" style={{ gridArea: 'head' }} layoutId={vt(id)} transition={MORPH}>
-      <motion.span className={'fl-tab ' + lookOf(f).g} {...POS}>{tabOf(f)}</motion.span>
-      <motion.div className="fl-body g-white" {...BOX}><Back id={f.id} label={f.name} /><motion.div className="hd-top" {...POS}>{tools}{status}</motion.div>{editing || <Copy b={title} s={sub} />}</motion.div>
-    </motion.section>
-  );
-}
-const Tile = ({ area, g, cls, i, children }: { area: string; g: string; cls: string; i: number; children: ReactNode }) =>
-  <motion.section className={`tile ${g} ${cls}`} style={{ gridArea: area }} {...rvIn(140 + i * 55)}>{children}</motion.section>;
 // stats: [number, unit, caption]; numbers count up when the file opens
 const Stat = ({ n, u, c }: { n: string; u: string; c: string }) => <div><b>{/^\d+$/.test(n) ? <CountUp to={+n} delay={0.4} /> : <span>{n}</span>}<small>{u}</small></b><span>{c}</span></div>;
 // ticks: [on, text, small]; with onTick, each row is a button that ticks itself
@@ -449,19 +434,24 @@ function MonthDocs({ d, lv }: { d: Saved; lv: Extract<Level, { kind: 'month' }> 
   const weeks: { w: number; h: number }[] = [];
   monthDays(ym).forEach(D => { const w = weekStart(D); let wk = weeks.find(x => x.w === w); if (!wk) weeks.push(wk = { w, h: 0 }); if (D <= T) wk.h += catHours(d, f.cat, D); });
   const note = (fn: (m: { note: string; also: [string, string][] }) => void) => update(dr => { const k = f.id + '|' + ym; fn(dr.archive.months[k] || (dr.archive.months[k] = { note: '', also: [] })); });
+  const plan = planOf(d, f.id).length > 0, filed = monthDays(ym).filter(D => logOf(d, f.id, D)).reverse().slice(0, 3);
   return (
     <div className="bento rv rv-file rv-month">
-      <Head id={id} f={f} title={`${monthName(ym)} ${ym.slice(0, 4)}`} sub={`Filled in from ${cat} hours in Hours.`} status={<span className={'chip ' + (st.live ? 'live' : '')}>{st.live ? 'In progress' : 'Closed'}</span>} />
+      <Head id={id} f={f} title={`${monthName(ym)} ${ym.slice(0, 4)}`} sub={`Filled in from ${cat} hours in Hours.`} tools={<a className="chip" href={`#/review/${f.id}@plan`}>{planLabel(d, f)}</a>} status={<span className={'chip ' + (st.live ? 'live' : '')}>{st.live ? 'In progress' : 'Closed'}</span>} />
       <Tile area="report" g={L.g} cls="lead rv-report" i={0}>
         <Copy b="Monthly report" s={`${monthName(ym)}, ${st.live ? 'in progress' : 'closed'}.`} />
-        <p className="rv-foot">Every {cat} hour you paint in Hours, or finish a task for, counts here.</p>
+        {filed.length ? (
+          <div className="rv-filed">
+            {filed.map(D => <a key={D} href={`#/review/${f.id}@${keyOf(D)}`}><b>{DAY_NAMES[dateOf(D).getDay()]} {dateOf(D).getDate()}</b><span>{nameOf(logOf(d, f.id, D)!.parts) || cat}</span>{catHours(d, f.cat, D) > 0 && <small>{catHours(d, f.cat, D)} h</small>}</a>)}
+          </div>
+        ) : <p className="rv-foot">Every {cat} hour you paint in Hours, or finish a task for, counts here.</p>}
         {st.live && <div className="rv-prog"><span>Day {st.days} of {st.total}</span><i><motion.b initial={{ width: 0 }} animate={{ width: `${st.days / st.total * 100}%` }} transition={{ duration: 0.9, ease: EASE, delay: 0.35 }} /></i></div>}
         <div className="rstats">
           <Stat n={String(st.active)} u={'/' + st.days} c="days" /><Stat n={String(st.hours)} u="h" c={cat} /><Stat n={String(st.best)} u="d" c="longest run" /><Stat n={(st.hours / Math.max(1, st.days)).toFixed(1)} u="h" c="a day" />
         </div>
       </Tile>
       <Tile area="cal" g="g-night" cls="tall rv-att" i={1}>
-        <Copy b={cat} s={st.live ? 'Click a day to add or clear an hour.' : 'An hour a shade.'} />
+        <Copy b={cat} s={plan ? (st.live ? 'Open a day to see it. Click an empty one to add an hour.' : 'Open a day to see it.') : st.live ? 'Click a day to add or clear an hour.' : 'An hour a shade.'} />
         <Cal d={d} f={f} ym={ym} cls="stamp" labels stampable={st.live} />
       </Tile>
       <Tile area="also" g="g-white" cls="tall rv-also" i={2}>
@@ -502,8 +492,11 @@ function ProjectDocs({ lv }: { lv: Extract<Level, { kind: 'project' }> }) {
     <button className="hd-ico" title="Rename" aria-label={`Rename ${p.name}`} onClick={() => setRenaming(true)}><Pencil /></button>
     <SureDelete label={p.name} go={() => { update(dr => { delete dr.archive.projects[p.id]; }); go('/review/' + f.id); toast(`Deleted ${p.name}`); }} />
   </>;
-  const status = <button className={'chip ' + (p.status === 'ACTIVE' ? 'live' : '')} title={`Click to ${p.status === 'ACTIVE' ? 'pause' : 'pick it up again'}`}
-    onClick={() => { const on = p.status !== 'ACTIVE'; edit(q => { q.status = on ? 'ACTIVE' : 'PAUSED'; }); toast(on ? `${p.name} is active again` : `${p.name} is paused`); }}>{p.status === 'ACTIVE' ? 'Active' : 'Paused'}</button>;
+  const over = p.status === 'DONE', book = f.of === 'books';
+  const complete = () => { update(dr => setCompleted(dr, p.id, !over)); toast(over ? `${p.name} is open again` : `${p.name} is completed`); };
+  const tick = <motion.button className={'done-tick' + (over ? ' on' : '')} {...POS} role="checkbox" aria-checked={over} title={over ? 'Click to open it again' : 'Click when it’s finished'} onClick={complete}><Ck on={over} />{over ? 'Completed' : 'Mark as completed'}</motion.button>;
+  const status = over ? undefined : <button className={'chip ' + (p.status === 'ACTIVE' ? 'live' : '')} title={`Click to ${p.status === 'ACTIVE' ? 'pause' : 'pick it up again'}`}
+    onClick={() => { const on = p.status !== 'ACTIVE'; edit(q => { q.status = on ? 'ACTIVE' : 'PAUSED'; }); toast(on ? `${p.name} is active again` : `${p.name} is paused`); }}>{stateName(p)}</button>;
   // rename: the title becomes a field (Enter saves, Escape keeps the old name)
   const editing = renaming ? (
     <form className="hd-form" onSubmit={rename}>
@@ -513,16 +506,16 @@ function ProjectDocs({ lv }: { lv: Extract<Level, { kind: 'project' }> }) {
   ) : undefined;
   return (
     <div className="bento rv rv-file rv-book">
-      <Head id={id} f={f} title={p.name} sub={`${f.name}. Opened ${niceDate(p.created)}. ${plural(p.entries.length, 'update')} so far.`} tools={tools} status={status} editing={editing} />
+      <Head id={id} f={f} title={p.name} sub={`${p.ended ? `Completed ${niceDate(p.ended)}.` : `${f.name}. Opened ${niceDate(p.created)}.`} ${plural(p.entries.length, 'update')} so far.`} tools={tools} status={status} editing={editing} extra={tick} />
       <Tile area="about" g="" cls="lead rv-about" i={0}>
         <span className={'own-cover ' + L.g} aria-hidden="true"><b>{p.name}</b></span>
         <div className="acard">
           <div className="copy"><b>{mark(p.name)}</b> <Editable as="span" value={p.tagline} ph="One line on what it is." cls="inline" save={v => edit(q => { q.tagline = v; })} /></div>
-          <Editable value={p.about} ph="What is it, who is it for, and what would “done” look like? Click to write." save={v => edit(q => { q.about = v; })} />
+          <Editable value={p.about} ph={book ? 'What is it about, and what do you take from it? Click to write.' : 'What is it, who is it for, and what would “done” look like? Click to write.'} save={v => edit(q => { q.about = v; })} />
         </div>
       </Tile>
       <Tile area="plan" g="g-white" cls="tall rv-plan" i={1}>
-        <Copy b="Plan" s={p.plan.length ? <><span>{done}</span> of {p.plan.length} done. Tick a step when it ships.</> : 'The steps to get it done.'} />
+        <Copy b="Plan" s={p.plan.length ? <><span>{done}</span> of {p.plan.length} done. {book ? 'Tick a part when you’ve read it.' : 'Tick a step when it ships.'}</> : book ? 'Its chapters or parts, to tick off as you read.' : 'The steps to get it done.'} />
         <Checks rows={p.plan.map(([on, t]) => [!!on, t])} onTick={i => { const s = p.plan[i]; edit(q => { q.plan[i][0] = q.plan[i][0] ? 0 : 1; }); toast(!s[0] ? `“${s[1]}” ticked off` : `“${s[1]}” is open again`); }} />
         <AddLine ph="+ Add a step" label="Add a step to the plan" add={v => edit(q => { q.plan.push([0, v]); })} />
       </Tile>
@@ -563,12 +556,12 @@ export function Review() {
   const cur = useRef<string | null>(null), from = useRef<string | null>(null);
   if (cur.current !== lv.id) { from.current = cur.current; cur.current = lv.id; }
   useEffect(() => { scrollTo(0, 0); }, [lv.id]);
-  // Escape steps back out: file → folder → archive
+  // Escape steps back out: day → file → folder → archive
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || (e.target instanceof Element && e.target.closest('input, textarea, [data-float], [contenteditable]'))) return;
       if (lv.kind === 'root') return;
-      go(lv.kind === 'folder' ? '/review' : '/review/' + lv.f.id);
+      go(lv.kind === 'folder' ? '/review' : lv.kind === 'day' ? `/review/${lv.f.id}@${keyOf(lv.D).slice(0, 7)}` : '/review/' + lv.f.id);
     };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
@@ -576,6 +569,8 @@ export function Review() {
   const body = lv.kind === 'root' ? <Root d={d} from={from.current} />
     : lv.kind === 'folder' ? <div className="bento rv rv-folder"><Cover d={d} f={lv.f} /><Shelf d={d} f={lv.f} from={from.current} /></div>
     : lv.kind === 'month' ? <MonthDocs d={d} lv={lv} />
+    : lv.kind === 'day' ? <DayDocs d={d} f={lv.f} D={lv.D} />
+    : lv.kind === 'plan' ? <PlanDocs d={d} f={lv.f} />
     : <ProjectDocs lv={lv} />;
   return (
     <AnimatePresence mode="popLayout">

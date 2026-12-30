@@ -9,6 +9,7 @@ import { startContests } from './store/contests';
 import { openLinksOutside } from './store/backend';
 import './styles/app.css';
 import './styles/home.css';
+import './styles/ask.css';
 import './styles/today.css';
 import './styles/hours.css';
 import './styles/calendar.css';

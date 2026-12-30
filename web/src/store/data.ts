@@ -9,7 +9,7 @@ import type { Saved } from '../lib/types';
 export const emptyState = (): Saved => ({
   status: {}, notes: {}, stars: {}, oneoffs: [], events: [], routines: [],
   cats: DEFAULT_CATS.map(c => ({ ...c })), hours: {}, auto: {},
-  archive: { folders: [], projects: {}, months: {} }, sort: [],
+  archive: { folders: [], projects: {}, months: {}, plans: {}, logs: {} }, sort: [],
 });
 
 export const useData = create<{ d: Saved }>(() => ({ d: emptyState() }));
@@ -43,7 +43,8 @@ export function merge(cur: Saved, saved: Record<string, unknown>): Saved {
     hours: v => { if (isObj(v)) next.hours = v as Saved['hours']; },
     auto: v => { if (isObj(v)) next.auto = v as Saved['auto']; },
     archive: v => {
-      if (isObj(v) && Array.isArray(v.folders)) next.archive = { folders: v.folders, projects: (v.projects as Saved['archive']['projects']) || {}, months: (v.months as Saved['archive']['months']) || {} };
+      if (isObj(v) && Array.isArray(v.folders)) next.archive = { folders: v.folders, projects: (v.projects as Saved['archive']['projects']) || {}, months: (v.months as Saved['archive']['months']) || {},
+        plans: isObj(v.plans) ? v.plans as Saved['archive']['plans'] : {}, logs: isObj(v.logs) ? v.logs as Saved['archive']['logs'] : {} }; // not in copies saved before Dec 2026
     },
     sort: v => { if (Array.isArray(v)) next.sort = v; },
   };

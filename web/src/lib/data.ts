@@ -14,16 +14,26 @@ export const DEFAULT_CATS: Cat[] = [
   { id: 'life', name: 'Meals & chores', solid: '#FF9500', fg: '#fff' },
   { id: 'waste', name: 'Social media', solid: '#FF3B4E', fg: '#fff' },
 ];
-// colours for the categories you add (the ones already in use are skipped)
+// the 15 colours a category can have, the starter set's included, so a deleted category's colour can be picked again
 export const CAT_PALETTE = [
+  { name: 'Blue', solid: '#1F7BFF', fg: '#fff' },
+  { name: 'Violet', solid: '#7B61FF', fg: '#fff' },
+  { name: 'Pink', solid: '#FF4F96', fg: '#fff' },
+  { name: 'Yellow', solid: '#FFC800', fg: '#1C1C1E' },
+  { name: 'Sky', solid: '#2FB2EA', fg: '#fff' },
+  { name: 'Magenta', solid: '#C840E0', fg: '#fff' },
+  { name: 'Lime', solid: '#A4D52A', fg: '#1C1C1E' },
+  { name: 'Emerald', solid: '#008A4E', fg: '#fff' },
+  { name: 'Orange', solid: '#FF9500', fg: '#fff' },
+  { name: 'Red', solid: '#FF3B4E', fg: '#fff' },
+  { name: 'Green', solid: '#34C759', fg: '#fff' },
   { name: 'Teal', solid: '#14B88F', fg: '#fff' },
   { name: 'Coral', solid: '#FF6A3D', fg: '#fff' },
-  { name: 'Black', solid: '#1C1C1E', fg: '#fff' },
   { name: 'Indigo', solid: '#5856D6', fg: '#fff' },
   { name: 'Brown', solid: '#A2845E', fg: '#fff' },
-  { name: 'Lime', solid: '#A4D52A', fg: '#1C1C1E' },
-  { name: 'Grey', solid: '#8E8E93', fg: '#fff' },
 ];
+/** the colours no category is using */
+export const freePalette = (cats: Cat[]) => CAT_PALETTE.filter(p => !cats.some(c => c.solid === p.solid));
 export const NO_HOURS: HourCells = Object.freeze(Array(24).fill(null)) as HourCells;
 export const hoursOn = (d: Saved, D: number): HourCells => d.hours[keyOf(D)] || NO_HOURS;
 export const catOf = (d: Saved, id: string | null | undefined) => (id ? d.cats.find(c => c.id === id) : undefined);

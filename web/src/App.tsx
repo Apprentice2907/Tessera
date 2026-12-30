@@ -12,6 +12,7 @@ import { Ideas } from './pages/Ideas';
 import { Wall } from './pages/wall/Wall';
 import { Review } from './pages/review/Review';
 import { PopHost, Toast } from './ui/Pop';
+import { AskHost, closeAsk } from './ui/Ask';
 import { closePop, setUI } from './store/ui';
 import { useClock } from './store/clock';
 
@@ -43,7 +44,7 @@ function Shell() {
   const T = useClock(s => s.T);
   // a new page closes whatever was open, scrolls to the top, and names the window
   useEffect(() => {
-    closePop();
+    closePop(); closeAsk();
     document.body.dataset.page = page;
     document.title = `Tessera · ${PAGES.find(p => p[0] === page)![1]}`;
   }, [page, loc.pathname]);
@@ -83,6 +84,7 @@ function Shell() {
       </AnimatePresence>
       {page !== 'ideas' && <Nav page={page} />}
       <Toast />
+      <AskHost />
       <PopHost />
     </>
   );

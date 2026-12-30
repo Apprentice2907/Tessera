@@ -49,12 +49,13 @@
 .cplus.open svg { transform: rotate(45deg); }
 .cplus:disabled { opacity: .35; cursor: default; transform: none; }
 .cnew { grid-row: span 2; align-self: stretch; display: grid; align-content: center; gap: 6px; padding: 6px 10px 8px; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.cnew.two { grid-row: span 3; } /* two rows of colours */
 .cn1 { display: flex; align-items: center; gap: 10px; }
 .cn1 i { flex: none; width: 12px; height: 12px; border-radius: 50%; }
 .cn1 input { flex: 1; min-width: 0; height: 26px; font-size: 14.5px; font-weight: 700; outline: 0; }
 .cn1 input::placeholder { color: #A8A8AE; font-weight: 400; }
 .cn1 button { flex: none; height: 26px; padding: 0 12px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; }
-.cn2 { display: flex; gap: 7px; padding-left: 22px; }
+.cn2 { display: grid; grid-template-columns: repeat(8, 20px); justify-content: space-between; gap: 7px 0; padding: 0 4px 0 22px; }
 .sw { width: 20px; height: 20px; border-radius: 50%; background: var(--cs); transition: box-shadow .15s; }
 .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cs); }
 /* phones: the title runs to two lines, so the month starts lower */

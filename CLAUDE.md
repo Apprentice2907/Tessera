@@ -39,7 +39,7 @@ web/
   index.html, widget.html        entries (the app, the to-do widget)
   src/main.tsx, widget.tsx       load saved state, keep Hours in step, start the clock, render
   src/App.tsx                    shell: routes, page switcher, keys 1–7 and U, page transitions
-  src/lib/      dates.ts (day numbers), types.ts (saved format), data.ts (tables), sort.ts (task sorter),
+  src/lib/      dates.ts (day numbers), plan.ts (plans and day records), types.ts (saved format), data.ts (tables), sort.ts (task sorter),
                 links.ts (links on tasks: cleanUrl, linkName, readTask)
   src/store/    data.ts (Zustand store), persist.ts (save/sync/backup), backend.ts (Tauri vs serve.py vs none),
                 rules.ts (cross-page rules), clock.ts, contests.ts, ui.ts
@@ -57,6 +57,7 @@ mockup/serve.py         browser-side server (name kept so old paths keep working
 | --- | --- |
 | Install deps | `npm install` |
 | Type-check | `npm run typecheck` |
+| Tests (dates, sorter, hours rules, plans) | `npm test`; GitHub runs them with the build on every push to `main` (`.github/workflows/check.yml`) |
 | Web build (to `web/dist`) | `npm run build` |
 | Desktop app, hot reload | `npm run app` (**set `TESSERA_DATA` to a scratch folder first**) |
 | Installer | `npm run app:build` → `web/src-tauri/target/release/bundle/nsis/Tessera_<v>_x64-setup.exe` |
@@ -76,7 +77,19 @@ The build needs Node.js, Rust and the Visual Studio C++ build tools. `TESSERA_PA
 - **Where saves go** (`store/backend.ts`): in the app, Tauri commands; in a browser on localhost, `serve.py`; anywhere
   else, the browser only. A browser that lost its data gets the walls and boards back from the store on its next visit.
 - **Backups:** daily automatic copies, "Back up now", "Download a copy" and "Restore from a file", which backs up
-  first. These are on the Home badge and in Review → Backups.
+  first. These are in Review → Backups.
+- **Ask (the Home badge):** a chat about the saved data. `lib/ask.ts` answers by rules, on the device: no model, no network, and it
+  never changes anything. It must say so when it doesn't know a word, not answer a different question. `ui/Ask.tsx` is
+  its own full screen: one text box on a wall of tiles that colour under the cursor (`ui/mosaic.ts`), then the chat with the pet
+  park beside it (`ui/park.ts`: each pet runs a small generator script). The pets and toys are pixel art drawn by code, and each
+  animal has its own build: change `web/art/*.py`, then run `python park.py` there (needs Pillow). The chat isn't saved.
+- **Plans (Review):** a monthly folder can have a plan (`archive.plans`), parts for every day or for some weekdays. A day
+  that gets hours takes a copy (`archive.logs`, `fileDay` in `store/rules.ts`), so changing the plan leaves old days alone.
+  A part marked `extra` is filed by ticking the task of the same name, with no hours; `folder.usual` is the time a ticked
+  workout takes when Hours is empty; `folder.rest` holds rest days.
+  Copies of the app from before Dec 2026 drop both when they save.
+- **Books (Review):** a projects folder with `of: 'books'`. Its files are projects; new projects logged from Today never go in it.
+  Any project or book can be completed (`status: 'DONE'`, `ended` is the day), and leaves Today's update list.
 - **Links between pages:** Calendar events and routines feed Today; finishing a timed task fills its hours in Hours;
   Review's monthly folders count one Hours category; contests from Codeforces, CodeChef and LeetCode go into the
   calendar by themselves, and ticking one off logs Coding hours.

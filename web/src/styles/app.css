@@ -100,7 +100,7 @@ a.tile:hover { transform: translateY(-3px); }
 .nav button { height: 38px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 700; color: var(--ink-2); letter-spacing: -.01em; white-space: nowrap; }
 .nav button:hover { color: var(--ink); background: #F2F2EF; }
 .nav button.on { background: var(--ink); color: #fff; }
-.toast { position: fixed; left: 50%; bottom: 78px; transform: translate(-50%, 10px); background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; padding: 10px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .25s var(--ease), transform .25s var(--ease); z-index: 60; }
+.toast { position: fixed; left: 50%; bottom: 78px; transform: translate(-50%, 10px); background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; padding: 10px 16px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .25s var(--ease), transform .25s var(--ease); z-index: 140; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- the card that opens beside what you clicked (Calendar, folders, your data) ---------- */
