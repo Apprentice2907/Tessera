@@ -63,3 +63,11 @@ describe('what it doesn’t know', () => {
   it('says where the backups are', () => { for (const q of ['where are my backups', 'where is my data', 'restore a backup']) expect(say(q).go).toEqual(['Open Review', '#/review']); });
   it('answers on an empty Tessera too', () => { d = emptyState(); for (const q of [...starters(d, now), 'my workout', 'streak', 'how was my week', 'books', 'whats next', 'best day']) expect(say(q).b).toBeTruthy(); });
 });
+
+describe('a notes folder', () => {
+  beforeEach(() => { d.archive.folders.push({ id: 'os', name: 'Open source', ground: 'lilac', kind: 'projects', of: 'notes', created: '2026-12-29', page: { now: [{ id: 'n1', name: 'Lantern parser', note: '' }], links: [{ id: 'n2', name: 'Zebra handbook', url: 'https://example.org/', added: '2026-12-29' }], note: '' } }); });
+  it('is found by what’s on its page', () => {
+    expect(say('find lantern')).toMatchObject({ b: 'Lantern parser.', go: ['Open it', '#/review/os'] });
+    expect(say('find zebra handbook')).toMatchObject({ b: 'Zebra handbook.', go: ['Open it', '#/review/os'] });
+  });
+});

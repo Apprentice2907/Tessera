@@ -164,6 +164,12 @@ export function newProject(d: D, name: string, f?: Folder | null): Project {
   d.archive.projects[p.id] = p;
   return p;
 }
+/** turns a monthly folder into a notes one, or back. Nothing is thrown away: its months, its plan and its page stay saved */
+export function turnFolder(d: D, fid: string, kind: 'month' | 'notes', cat?: string) {
+  const f = d.archive.folders.find(x => x.id === fid); if (!f || (f.kind !== 'month' && f.of !== 'notes')) return;
+  if (kind === 'notes') { f.kind = 'projects'; f.of = 'notes'; f.page ||= { now: [], links: [], note: '' }; return; }
+  f.kind = 'month'; delete f.of; f.cat = cat;
+}
 /** completes a project or a book, keeping the day it happened; or opens it again */
 export function setCompleted(d: D, id: string, on: boolean) {
   const p = d.archive.projects[id]; if (!p) return;
@@ -176,7 +182,7 @@ export function logUpdate(d: D, raw: string): { ok: false; msg: string } | { ok:
   if (!u) return { ok: false, msg: 'Write it as Project: what happened' };
   let p: { id: string; name: string; folder: string } | undefined = findProject(d as Saved, u.name, u.folder), made = false;
   if (!p) {
-    const f = u.folder ? d.archive.folders.find(x => x.kind === 'projects' && x.name.toLowerCase() === u.folder!.toLowerCase()) : null;
+    const f = u.folder ? d.archive.folders.find(x => x.kind === 'projects' && x.of !== 'notes' && x.name.toLowerCase() === u.folder!.toLowerCase()) : null;
     p = newProject(d, u.name.replace(/\b\w/g, c => c.toUpperCase()), f); made = true;
   }
   d.archive.projects[p.id].entries.push([keyOf(clock().T), u.text]);

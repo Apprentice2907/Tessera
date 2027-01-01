@@ -4,6 +4,7 @@
 .rv-root.long::-webkit-scrollbar { display: none; }
 .rv-month { grid-template-areas: "head report report cal" "also report report cal" "also note weeks cal"; }
 .rv-book { grid-template-areas: "head about about plan" "note about about plan" "hours upd upd upd"; }
+.rv-notes { grid-template-areas: "cover now now links" "cover now now links" "cover note note links"; }
 .rv-folder { grid-template-areas: "cover files files files" "cover files files files" "cover files files files"; }
 
 /* ---------- a folder's files: a shelf you slide, newest at the front ---------- */
@@ -89,6 +90,7 @@ a.fd:focus-visible .fd-front { outline: 3px solid var(--ink); outline-offset: 3p
 .cv-lab { font-size: 15px; font-weight: 700; }
 .cv-stat { font-size: clamp(44px, 10.5vh, 92px); font-weight: 700; letter-spacing: -.045em; line-height: .9; white-space: nowrap; }
 .cv-stat small { font-size: .42em; letter-spacing: -.02em; }
+.rv-notes .cv-stat small { margin-left: .25em; }
 
 /* ---------- a file: paper with an index tab in its folder's colour ---------- */
 .fl { display: block; text-decoration: none; color: inherit; }
@@ -231,9 +233,54 @@ a.fl:focus-visible .fl-body { outline: 3px solid var(--ink); outline-offset: 2px
 .wk-add { flex: none; height: 34px; padding: 0 10px; border-radius: 10px; background: #F2F2F4; font-size: 13px; outline: none; }
 .wk-add:focus { background: #fff; box-shadow: 0 0 0 2px var(--ink); }
 
+/* ---------- a notes folder's page: what you're on, links, a note ---------- */
+.nt-list { position: absolute; left: var(--pad); right: var(--pad); top: 64px; bottom: 64px; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+.nt-list::-webkit-scrollbar { display: none; }
+.nt-now .wk-add, .nt-links .wk-add { position: absolute; left: var(--pad); right: var(--pad); bottom: 16px; height: 38px; font-size: 14px; }
+.nt-work { flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(17, 17, 19, .08); }
+.nt-work:first-child { border-top: 0; }
+.nt-tick { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: 2px; border-radius: 7px; box-shadow: inset 0 0 0 2px #C9C9CF; transition: box-shadow .15s, transform .15s; }
+.nt-tick:hover { box-shadow: inset 0 0 0 2px var(--ink); }
+.nt-tick:active { transform: scale(.88); }
+.nt-tick.on { background: var(--green); box-shadow: none; }
+.nt-tick svg { width: 13px; height: 13px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.nt-txt { flex: 1; min-width: 0; }
+.nt-txt b { display: block; font-size: 18px; line-height: 1.35; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.nt-txt p { margin-top: 2px; font-size: 14.5px; line-height: 1.45; color: var(--c2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.nt-work.over b { font-size: 15px; font-weight: 400; color: var(--c2); text-decoration: line-through; }
+.nt-work.over p { font-size: 13px; }
+/* change and delete show when you point at a row, or reach it with the keyboard */
+.nt-acts { flex: none; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.nt-work:hover .nt-acts, .nt-link:hover .nt-acts, .nt-work:focus-within .nt-acts, .nt-link:focus-within .nt-acts { opacity: 1; }
+.nt-link { flex: none; position: relative; display: flex; align-items: center; gap: 8px; }
+.nt-link a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 9px 0; color: var(--c1); text-decoration: none; }
+.nt-link a i { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--night-2); color: var(--lime); }
+.nt-link a svg { width: 16px; height: 16px; }
+.nt-link a span { min-width: 0; }
+.nt-link b, .nt-link small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-link b { font-size: 14.5px; line-height: 1.35; }
+.nt-link small { font-size: 12.5px; color: var(--c2); }
+.nt-link a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.nt-link .nt-acts { position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding-left: 24px; background: linear-gradient(90deg, transparent, var(--night) 22px); pointer-events: none; }
+.nt-link:hover .nt-acts, .nt-link:focus-within .nt-acts { pointer-events: auto; }
+@media (hover: none) { .nt-acts, .nt-link .nt-acts { opacity: 1; pointer-events: auto; } }
+.nt-links .hd-ico:not(.sure) { background: var(--night-2); color: #F5F5F7; }
+.nt-links .wk-add { background: var(--night-2); color: #F5F5F7; }
+.nt-links .wk-add::placeholder { color: #9A9AA2; }
+.nt-links .wk-add:focus { background: var(--night-2); box-shadow: 0 0 0 2px var(--lime); }
+.nt-form { flex: 1; min-width: 0; display: grid; gap: 7px; padding: 10px 2px; }
+.nt-form input { width: 100%; min-width: 0; height: 36px; padding: 0 11px; border-radius: 11px; background: #fff; box-shadow: 0 0 0 1px rgba(17, 17, 19, .12); color: var(--ink); font-size: 14px; outline: none; }
+.nt-form input:focus { box-shadow: 0 0 0 2px var(--ink); }
+.nt-links .nt-form input:focus { box-shadow: 0 0 0 2px var(--lime); }
+.nt-form div { display: flex; justify-content: flex-end; gap: 6px; }
+.nt-form .hd-btn { flex: 0 0 auto; padding: 0 14px; color: var(--ink); }
+.nt-form .hd-btn.dark { color: #fff; }
+.nt-links .nt-form .hd-btn.dark { background: var(--lime); color: var(--ink); }
+.nt-note .q { white-space: pre-wrap; font-size: 16px; font-weight: 400; letter-spacing: -.01em; line-height: 1.45; }
+
 /* narrower windows: the bento's two-column scroll; folders keep their shape */
 @media (max-width: 1080px), (max-height: 600px) {
-  .rv-folder, .rv-file, .rv-root { grid-template-areas: none !important; }
+  .rv-folder, .rv-notes, .rv-file, .rv-root { grid-template-areas: none !important; }
   .rv-root.long { grid-template-rows: none; overflow: visible; }
   .fd.open .prof { top: 140px; }
   .rv-weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -243,6 +290,10 @@ a.fl:focus-visible .fl-body { outline: 3px solid var(--ink); outline-offset: 2px
   @container (min-aspect-ratio: 5 / 4) { .fd.open .cv-ev { left: 52%; } }
   .bento > .rv-shelf { grid-column: 1 / -1 !important; grid-row: span 3 !important; margin: -6px 0; }
   .shelf-track { grid-auto-columns: calc((100% - var(--gap)) / 2); }
+}
+/* links and the note side by side */
+@media (min-width: 641px) and (max-width: 1080px), (min-width: 641px) and (max-height: 600px) {
+  .bento.rv-notes > .nt-note { grid-column: auto !important; grid-row: span 2 !important; }
 }
 /* phones: one column, each tile at the width it was drawn for */
 @media (max-width: 640px) {

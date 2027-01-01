@@ -6,7 +6,7 @@ import { keyOf } from '../lib/dates';
 import type { CalEvent, CalId, Saved } from '../lib/types';
 import { useClock } from './clock';
 import { data, emptyState, update, useData } from './data';
-import { hoursCat, keepHoursInStep, logUpdate, newProject, paintHour, recentProjects, setCompleted, syncHours, toggleCatDay } from './rules';
+import { hoursCat, keepHoursInStep, logUpdate, newProject, paintHour, recentProjects, setCompleted, syncHours, toggleCatDay, turnFolder } from './rules';
 
 const DAY = 0; // Mon 16 Nov 2026
 const event = (id: string, cal: CalId, s: number, e: number, title: string, more: Partial<CalEvent> = {}): CalEvent => ({ id, cal, day: DAY, s, e, title, rep: '', ...more });
@@ -161,6 +161,43 @@ describe('completing a book or a project', () => {
   });
   it('a new project logged from Today never lands among the books', () => {
     expect(logUpdate(d, 'Website: new header')).toMatchObject({ ok: true, made: true, folder: 'Projects' });
+  });
+});
+
+describe('a notes folder', () => {
+  const f = () => d.archive.folders[0];
+  beforeEach(() => {
+    useClock.setState({ T: DAY });
+    d.archive.folders.push({ id: 'os', name: 'Open source', ground: 'lilac', kind: 'month', cat: 'study', created: keyOf(DAY) });
+    d.archive.months['os|2026-11'] = { note: 'kept', also: [] };
+  });
+  it('comes from a monthly one and goes back, with nothing lost either way', () => {
+    turnFolder(d, 'os', 'notes');
+    expect(f()).toMatchObject({ of: 'notes', cat: 'study', page: { now: [], links: [], note: '' } });
+    f().page!.note = 'mine';
+    turnFolder(d, 'os', 'month', 'study');
+    expect(f()).toMatchObject({ kind: 'month', cat: 'study' });
+    expect(f()).not.toHaveProperty('of');
+    expect(d.archive.months['os|2026-11'].note).toBe('kept');
+    turnFolder(d, 'os', 'notes');
+    expect(f().page!.note).toBe('mine');
+  });
+  it('leaves the hours as they are, and files no days from them', () => {
+    turnFolder(d, 'os', 'notes');
+    d.archive.plans.os = [{ id: 'p', name: 'Read issues', min: 30, steps: [] }];
+    toggleCatDay(d, 'study', DAY);
+    expect(catHours(d, 'study', DAY)).toBe(1);
+    expect(d.archive.logs).toEqual({});
+  });
+  it('is never turned from a folder that holds files', () => {
+    d.archive.folders[0] = { id: 'os', name: 'Books', ground: 'kraft', kind: 'projects', of: 'books', created: keyOf(DAY) };
+    turnFolder(d, 'os', 'notes');
+    expect(f().of).toBe('books');
+  });
+  it('takes no project files, even when one is logged to it by name', () => {
+    turnFolder(d, 'os', 'notes');
+    expect(logUpdate(d, 'Open source · Parser: first fix')).toMatchObject({ ok: true, folder: 'Projects' });
+    expect(newProject(d, 'Another').folder).not.toBe('os');
   });
 });
 

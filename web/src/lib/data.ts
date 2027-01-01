@@ -1,6 +1,6 @@
 // Tessera · the fixed tables every page reads, and the pure helpers over the saved state.
 import { dateOf, dayIdx, fmtTime, keyOf, monthKey } from './dates';
-import type { Archive, CalEvent, CalId, Cat, Folder, HourCells, Routine, Saved, Status, Task } from './types';
+import type { Archive, CalEvent, CalId, Cat, Folder, HourCells, Routine, Saved, Status, Task, FolderPage } from './types';
 
 // ---------- Hours ----------
 // a starter set; Hours adds and deletes them
@@ -91,6 +91,8 @@ export const FOLDER_LOOKS: Record<string, { g: string; on: string; a: [string, s
   sea: { g: 'g-sea', on: '#38BDF8', a: ['#D6F0FD', '#9ADCFB', '#38BDF8', '#3D3BD6'] },
 };
 export const lookOf = (f: Folder) => FOLDER_LOOKS[f.ground] || FOLDER_LOOKS.green;
+/** what's on a notes folder's page; empty until you write something */
+export const pageOf = (f: Folder): FolderPage => ({ now: f.page?.now || [], links: f.page?.links || [], note: f.page?.note || '' });
 export const folderById = (a: Archive, id: string) => a.folders.find(f => f.id === id);
 export const projectsIn = (a: Archive, f: Folder) => Object.values(a.projects).filter(p => p.folder === f.id);
 export const monthNoteOf = (a: Archive, fid: string, ym: string) => a.months[fid + '|' + ym] || { note: '', also: [] };

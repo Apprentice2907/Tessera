@@ -1,5 +1,5 @@
 // Tessera · Review: the pieces its pages share: a file's header, its tiles, the way back, and how things move.
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { motion, type TargetAndTransition } from 'motion/react';
 import { clock } from '../../store/clock';
 import { lookOf } from '../../lib/data';
@@ -42,3 +42,20 @@ export function Head({ id, f, title, sub, tools, status, editing, back, extra }:
 }
 export const Tile = ({ area, g, cls, i, children }: { area: string; g: string; cls: string; i: number; children: ReactNode }) =>
   <motion.section className={`tile ${g} ${cls}`} style={{ gridArea: area }} {...rvIn(140 + i * 55)}>{children}</motion.section>;
+
+/** text you can write straight into; it's saved as you type (the browser owns the text while you edit it) */
+export function Editable({ value, ph, cls = '', save, as = 'p' }: { value: string; ph: string; cls?: string; save: (v: string) => void; as?: 'p' | 'span' }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { const el = ref.current; if (el && document.activeElement !== el && el.innerText.trim() !== value) el.textContent = value || ''; }, [value]);
+  const El = as;
+  return <El ref={ref as never} className={'ed ' + cls} contentEditable suppressContentEditableWarning spellCheck data-ph={ph}
+    onInput={e => save((e.currentTarget as HTMLElement).innerText.trim())}
+    onKeyDown={e => { if (e.key === 'Escape' || (e.key === 'Enter' && cls.includes('inline'))) { e.preventDefault(); (e.currentTarget as HTMLElement).blur(); } }}
+    onBlur={e => { const el = e.currentTarget as HTMLElement; if (!el.innerText.trim()) el.textContent = ''; }} />;
+}
+/** a line to add something; add gives back false to keep what was typed */
+export function AddLine({ cls = 'wk-add', ph, label, add }: { cls?: string; ph: string; label: string; add: (v: string) => void | boolean }) {
+  const [v, setV] = useState('');
+  return <input className={cls} value={v} onChange={e => setV(e.target.value)} placeholder={ph} aria-label={label}
+    onKeyDown={e => { if (e.key !== 'Enter' || !v.trim()) return; if (add(v.trim()) !== false) setV(''); }} />;
+}

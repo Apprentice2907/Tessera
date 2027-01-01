@@ -45,3 +45,27 @@ export function readTask(raw: string): { title: string; s?: number; url?: string
   if (!title) title = url ? linkName(url) : raw.trim();
   return { title, ...(tm ? { s: tm.s } : {}), ...(url ? { url } : {}) };
 }
+
+/** the site a link is on: "github.com" */
+export const siteOf = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
+
+// a repository page is named after the repository, with its issue, pull request or file: "you/project #12"
+function pageName(url: string) {
+  const u = new URL(url), [a, b, kind, n, ...rest] = u.pathname.split('/').filter(Boolean);
+  return /^(www\.)?(github|gitlab)\.com$/.test(u.hostname) && a && b ? `${a}/${b}${/^(issues|pull)$/.test(kind || '') && /^\d+$/.test(n || '') ? ' #' + n : kind === 'blob' && rest.length ? ' ' + rest.pop() : ''}` : linkName(url);
+}
+const SITE = /^(?:[a-z\d-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i, REPO = /^(?:www\.)?(?:github|gitlab)\.com\/\S+/i;
+/** something typed for a folder's page: its name, and its link if it has one. "Parser fix github.com/you/project" → both.
+ *  any: a bare address on any site counts too (the Links list), not only http(s) and repository ones */
+export function readLink(raw: string, any = false): { name: string; url?: string } {
+  const text = raw.trim(), cut = splitLink(text);
+  let url = cut.url, name = cut.text;
+  if (!url) {
+    const words = text.split(/\s+/), sites = words.filter(w => (any ? SITE : REPO).test(w.replace(/[),.;:!?'"]+$/, '')));
+    const w = sites.find(x => x.includes('/')) || sites.pop(); // "Node.js docs nodejs.org": the address comes last
+    url = w ? cleanUrl(w) : null;
+    if (url) name = words.filter(x => x !== w).join(' ');
+  }
+  if (!url) return { name: text };
+  return { name: name.replace(/^[\s:,–—-]+|[\s:,–—-]+$/g, '') || pageName(url), url };
+}

@@ -1,6 +1,7 @@
 // Tessera · Review: the archive. Your folders, each a stack of files, newest at the front:
 //   a monthly folder opens a file for every month and fills it in from one Hours category;
-//   a projects folder holds a file per project (or per book), with its plan, its notes and a page a week.
+//   a projects folder holds a file per project (or per book), with its plan, its notes and a page a week;
+//   a notes folder has no files and counts no hours: it opens to one page of what you're on, links and notes (Notes.tsx).
 // Folder → files → documents, every level a bento grid. Moving between levels morphs: the folder you open becomes the
 // cover of the next level, the file you open becomes its header (Motion shared layout); the rest slides in after it.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
@@ -9,9 +10,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useData, update } from '../../store/data';
 import { clock, useClock } from '../../store/clock';
 import { closePop, openPop, toast } from '../../store/ui';
-import { newProject, setCompleted, toggleCatDay } from '../../store/rules';
+import { newProject, setCompleted, turnFolder, toggleCatDay } from '../../store/rules';
 import { logOf, nameOf, planOf } from '../../lib/plan';
-import { FOLDER_LOOKS, catHours, catOf, folderById, lookOf, monthNoteOf, projectsIn, streak } from '../../lib/data';
+import { FOLDER_LOOKS, catHours, catOf, folderById, lookOf, monthNoteOf, pageOf, projectsIn, streak } from '../../lib/data';
 import { DAY_NAMES, MON3, MONTHS, dateOf, dayIdx, fromKey, keyOf, monthKey, monthLabel, plural, shortDate, weekStart } from '../../lib/dates';
 import type { Archive, Folder, Project, Saved } from '../../lib/types';
 import { EASE } from '../../ui/motion';
@@ -20,7 +21,8 @@ import { PopTop } from '../../ui/Pop';
 import { openDataCard } from '../../ui/DataCard';
 import { Arrow, Pencil, Tick } from '../../ui/icons';
 import { DayDocs, PlanDocs, planLabel } from './Day';
-import { BOX, Back, Copy, Head, MORPH, POS, SureDelete, Tile, href, mark, niceDate, rvIn, tabOf, vt, type Anim } from './shared';
+import { NotesPage } from './Notes';
+import { AddLine, BOX, Back, Copy, Editable, Head, MORPH, POS, SureDelete, Tile, href, mark, niceDate, rvIn, tabOf, vt, type Anim } from './shared';
 
 const TICKSVG = <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5 L5.8 10.5 L11.5 3.8" /></svg>;
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
@@ -76,7 +78,14 @@ function monthStats(d: Saved, f: Folder, ym: string) {
   return { days: days.length, total: all.length, active: hrs.filter(Boolean).length, hours: hrs.reduce((a, b) => a + b, 0), best, live: ym === thisMonth() };
 }
 // the lines a folder shows about itself
-function facts(d: Saved, f: Folder) {
+function facts(d: Saved, f: Folder): { sub: string; lines: string[]; open?: string[]; label: string; big: [string, string, string]; ev: [string, string] } {
+  if (f.of === 'notes') {
+    const p = pageOf(f), on = p.now.filter(w => !w.done), links = p.links.length;
+    return {
+      sub: 'Notes and links.', lines: on.length ? on.slice(0, 3).map(w => w.name) : ['Nothing in progress'], open: on.length ? on.map(w => w.name) : ['Nothing in progress'],
+      label: links ? `${plural(links, 'link')} kept` : 'No links yet', big: [String(on.length), on.length === 1 ? 'project' : 'projects', 'Working on'], ev: ['Done', String(p.now.length - on.length)],
+    };
+  }
   if (f.kind === 'month') {
     const st = monthStats(d, f, thisMonth()), ms = monthsOf(f), run = streak(D => catHours(d, f.cat, D) > 0, clock().T);
     return {
@@ -142,10 +151,10 @@ function FolderTile({ d, f, i, from }: { d: Saved; f: Folder; i: number; from: s
   const back = !!from && (from === f.id || from.startsWith(f.id + '@') || d.archive.projects[from]?.folder === f.id);
   const a = back ? still : rvIn((i + 1) * 60);
   return (
-    <motion.a className={['tile fd', size, size === 'big' && 'lead'].filter(Boolean).join(' ')} href={href(f.id)} aria-label={`${f.name}: ${plural(files.length, 'file')}`}
+    <motion.a className={['tile fd', size, size === 'big' && 'lead'].filter(Boolean).join(' ')} href={href(f.id)} aria-label={f.of === 'notes' ? `${f.name}: notes and links` : `${f.name}: ${plural(files.length, 'file')}`}
       style={{ gridArea: 'a' + i, ['--on' as string]: L.on }} layoutId={vt(f.id)} transition={MORPH} {...a} whileHover="lift" whileFocus="lift">
       <motion.span className={'fd-back ' + L.g} {...BOX}><motion.span className="fd-tab" {...POS}>{tabOf(f)}</motion.span></motion.span>
-      <span className="fd-sheets">{files.slice(0, many).map((s, k) => <span key={s.id} className="sheet" style={{ ['--k' as string]: k }}><i>{f.kind === 'month' ? s.name.slice(0, 3) : s.name.length > 10 ? s.name.split(' ')[0].slice(0, 10) : s.name}</i></span>).reverse()}</span>
+      <span className="fd-sheets">{(f.of === 'notes' ? [{ id: 'n', name: 'Notes' }, { id: 'l', name: 'Links' }] : files).slice(0, many).map((s, k) => <span key={s.id} className="sheet" style={{ ['--k' as string]: k }}><i>{f.kind === 'month' ? s.name.slice(0, 3) : s.name.length > 10 ? s.name.split(' ')[0].slice(0, 10) : s.name}</i></span>).reverse()}</span>
       <motion.span className={'fd-front ' + L.g} {...BOX} variants={FLAP}>
         <Copy b={f.name} s={x.sub} />
         {roomy && <motion.div className="prof" {...POS}>{x.lines.map(l => <div key={l}><Ck on={!x.open?.includes(l)} />{l}</div>)}<span className="label">{x.label}</span></motion.div>}
@@ -175,15 +184,18 @@ function Root({ d, from }: { d: Saved; from: string | null }) {
   );
 }
 
+const KINDS = [['month', 'A file a month'], ['notes', 'Notes and links'], ['projects', 'Projects'], ['books', 'Books']] as const;
 // a new folder, or changing one: its name, what it is, and its colour
 function FolderCard({ f }: { f: Folder | null }) {
   const d = useData.getState().d, go = useNavigate();
   const used = d.archive.folders.map(x => x.ground);
-  const [kind, setKind] = useState<'month' | 'projects' | 'books'>(f ? f.of || f.kind : 'month');
+  const [kind, setKind] = useState<'month' | 'projects' | 'books' | 'notes'>(f ? f.of || f.kind : 'month');
   const [cat, setCat] = useState<string | undefined>(f ? f.cat : d.cats[0]?.id);
   const [ground, setGround] = useState(f ? f.ground : Object.keys(FOLDER_LOOKS).find(g => !used.includes(g)) || 'green');
   const [name, setName] = useState(f ? f.name : ''), touched = useRef(!!f), input = useRef<HTMLInputElement>(null);
   useEffect(() => { input.current?.focus(); }, []);
+  // a monthly folder and a notes folder can turn into each other; the other two hold files of their own
+  const swaps = !!f && (f.kind === 'month' || f.of === 'notes');
   // a name that matches a category picks it ("Gym" fills in from Gym), until you pick one yourself
   const typed = (v: string) => {
     setName(v);
@@ -196,18 +208,19 @@ function FolderCard({ f }: { f: Folder | null }) {
     if (!v) return input.current?.focus();
     if (kind === 'month' && !catOf(useData.getState().d, cat)) return toast('Pick the hours it fills in from');
     if (f) {
-      update(dr => { const x = dr.archive.folders.find(y => y.id === f.id); if (x) Object.assign(x, { name: v, ground }, x.kind === 'month' ? { cat } : {}); });
+      update(dr => { const x = dr.archive.folders.find(y => y.id === f.id); if (!x) return; Object.assign(x, { name: v, ground }); if (swaps) turnFolder(dr, x.id, kind === 'notes' ? 'notes' : 'month', cat); });
       closePop(); toast('Saved'); return;
     }
     const id = 'f' + Date.now().toString(36);
-    update(dr => { dr.archive.folders.push({ id, name: v, ground, kind: kind === 'month' ? 'month' : 'projects', ...(kind === 'month' ? { cat } : kind === 'books' ? { of: 'books' as const } : {}), created: keyOf(clock().T) }); });
+    update(dr => { dr.archive.folders.push({ id, name: v, ground, kind: kind === 'month' ? 'month' : 'projects', ...(kind === 'month' ? { cat } : kind === 'projects' ? {} : { of: kind }), created: keyOf(clock().T) }); });
     closePop(); go('/review/' + id);
-    toast(kind === 'month' ? `${v} is open. Its first file is ${monthName(thisMonth())}` : `${v} is open. Start your first ${kind === 'books' ? 'book' : 'project'} in it`);
+    toast(kind === 'notes' ? `${v} is open` : kind === 'month' ? `${v} is open. Its first file is ${monthName(thisMonth())}` : `${v} is open. Start your first ${kind === 'books' ? 'book' : 'project'} in it`);
   };
   return <>
     <PopTop label={f ? 'Folder' : 'New folder'} />
     <input className="ptitle" id="nf-name" ref={input} value={name} onChange={e => typed(e.target.value)} placeholder="e.g. Gym, Coding, Side projects" maxLength={32} aria-label="Name" autoComplete="off" onKeyDown={e => { if (e.key === 'Enter') make(); }} />
-    {!f && <><div className="plabel">Kind</div><span className="pseg"><button type="button" className={kind === 'month' ? 'on' : ''} onClick={() => setKind('month')}>A file a month</button><button type="button" className={kind === 'projects' ? 'on' : ''} onClick={() => setKind('projects')}>Projects</button><button type="button" className={kind === 'books' ? 'on' : ''} onClick={() => setKind('books')}>Books</button></span></>}
+    {(!f || swaps) && <><div className="plabel">Kind</div><span className="pseg pkinds">{KINDS.filter(k => !f || k[0] === 'month' || k[0] === 'notes').map(([k, label]) => <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>)}</span>
+      {kind === 'notes' && <p className="pnote">{f?.kind === 'month' ? 'It stops counting hours. Its months stay saved, in case you switch back.' : 'What you’re working on, links to keep, and notes. It counts no hours.'}</p>}</>}
     <div className="plabel" hidden={kind !== 'month'}>Fills in from these hours</div>
     <div className="pcats" hidden={kind !== 'month'} role="radiogroup" aria-label="Hours category">
       {d.cats.map(c => <button key={c.id} type="button" className={c.id === cat ? 'on' : ''} style={{ ['--cs' as string]: c.solid }} role="radio" aria-checked={c.id === cat} onClick={() => { setCat(c.id); touched.current = true; }}>{c.name}<i className="tick"><Tick /></i></button>)}
@@ -243,7 +256,7 @@ function Cover({ d, f }: { d: Saved; f: Folder }) {
         <Copy b={f.name} s={x.sub} />
         <motion.div className="prof" {...POS}>{x.lines.map(l => <div key={l}><Ck on={!x.open?.includes(l)} />{l}</div>)}<span className="label">{x.label}</span></motion.div>
         <motion.div className="cv-ev" {...POS}>
-          <dl><div><dt>{x.ev[0]}</dt><dd>{x.ev[1]}</dd></div><div><dt>Files</dt><dd>{files.length}{files.length ? ` · newest ${files[0].name}` : ''}</dd></div><div><dt>Opened</dt><dd>{niceDate(f.created)}</dd></div></dl>
+          <dl><div><dt>{x.ev[0]}</dt><dd>{x.ev[1]}</dd></div><div>{f.of === 'notes' ? <><dt>Links</dt><dd>{pageOf(f).links.length}</dd></> : <><dt>Files</dt><dd>{files.length}{files.length ? ` · newest ${files[0].name}` : ''}</dd></>}</div><div><dt>Opened</dt><dd>{niceDate(f.created)}</dd></div></dl>
           <span className="cv-lab">{x.big[2]}</span>
           <span className="cv-stat"><CountUp to={+x.big[0]} /><small>{x.big[1]}</small></span>
         </motion.div>
@@ -412,22 +425,6 @@ function Bars({ list }: { list: [string, number][] }) {
     </div>
   );
 }
-/** text you can write straight into; it's saved as you type (the browser owns the text while you edit it) */
-function Editable({ value, ph, cls = '', save, as = 'p' }: { value: string; ph: string; cls?: string; save: (v: string) => void; as?: 'p' | 'span' }) {
-  const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { const el = ref.current; if (el && document.activeElement !== el && el.innerText.trim() !== value) el.textContent = value || ''; }, [value]);
-  const El = as;
-  return <El ref={ref as never} className={'ed ' + cls} contentEditable suppressContentEditableWarning spellCheck data-ph={ph}
-    onInput={e => save((e.currentTarget as HTMLElement).innerText.trim())}
-    onKeyDown={e => { if (e.key === 'Escape' || (e.key === 'Enter' && cls.includes('inline'))) { e.preventDefault(); (e.currentTarget as HTMLElement).blur(); } }}
-    onBlur={e => { const el = e.currentTarget as HTMLElement; if (!el.innerText.trim()) el.textContent = ''; }} />;
-}
-function AddLine({ cls = 'wk-add', ph, label, add }: { cls?: string; ph: string; label: string; add: (v: string) => void }) {
-  const [v, setV] = useState('');
-  return <input className={cls} value={v} onChange={e => setV(e.target.value)} placeholder={ph} aria-label={label}
-    onKeyDown={e => { if (e.key !== 'Enter' || !v.trim()) return; add(v.trim()); setV(''); }} />;
-}
-
 function MonthDocs({ d, lv }: { d: Saved; lv: Extract<Level, { kind: 'month' }> }) {
   const { f, ym, id } = lv, st = monthStats(d, f, ym), M = monthNoteOf(d.archive, f.id, ym), L = lookOf(f), cat = catName(d, f), T = clock().T;
   // hours a week: the Monday-to-Sunday weeks that touch this month
@@ -567,7 +564,7 @@ export function Review() {
     return () => document.removeEventListener('keydown', key);
   }, [lv, go]);
   const body = lv.kind === 'root' ? <Root d={d} from={from.current} />
-    : lv.kind === 'folder' ? <div className="bento rv rv-folder"><Cover d={d} f={lv.f} /><Shelf d={d} f={lv.f} from={from.current} /></div>
+    : lv.kind === 'folder' ? <div className={'bento rv ' + (lv.f.of === 'notes' ? 'rv-notes' : 'rv-folder')}><Cover d={d} f={lv.f} />{lv.f.of === 'notes' ? <NotesPage f={lv.f} /> : <Shelf d={d} f={lv.f} from={from.current} />}</div>
     : lv.kind === 'month' ? <MonthDocs d={d} lv={lv} />
     : lv.kind === 'day' ? <DayDocs d={d} f={lv.f} D={lv.D} />
     : lv.kind === 'plan' ? <PlanDocs d={d} f={lv.f} />

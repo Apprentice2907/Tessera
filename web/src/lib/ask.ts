@@ -1,7 +1,7 @@
 // Tessera · Ask: answers a typed question from the saved data. It works by rules, on this device: it finds what the
 // question is about (tasks, hours, the calendar, a workout, a book) and which days, then counts. Nothing is sent
 // anywhere, and it only reads (lib/change.ts reads what to change). When it can't tell, it says so; it never guesses a number.
-import { CALS, calColor, catHours, doneOn, eventsOn, hoursOn, routineDaysForKey, statusOf, streak, tasksForDay } from './data';
+import { CALS, calColor, catHours, doneOn, eventsOn, hoursOn, pageOf, routineDaysForKey, statusOf, streak, tasksForDay } from './data';
 import { DAY_LONG, DAY_NAMES, MON3, MONTHS, dateOf, dayIdx, daySummary, fmtHour, fmtTime, fromKey, inHM, monthKey, plural, shortDate, weekStart } from './dates';
 import { isHeading, logOf, minutes, nameOf, planOf, planOn, weekdayOf } from './plan';
 import type { Change } from './change';
@@ -310,6 +310,9 @@ function findFor(d: Saved, rest: string, T: number, extra: Extra): Answer | null
   const all: Hit[] = [
     ...titles(d).map(t => ({ name: t.title, row: { t: t.title, c: calColor(t.cal) }, go: (t.kind === 'event' ? GO.cal : GO.today) as [string, string], t })),
     ...Object.values(d.archive.projects).flatMap(p => [{ name: p.name, row: { t: p.name, v: started(p) }, go: ['Open it', '#/review/' + p.id] as [string, string] }, ...p.entries.map(e => ({ name: e[1], row: { t: e[1], v: `${p.name}, ${shortDate(dayIdx(fromKey(e[0])))}` }, go: ['Open it', '#/review/' + p.id] as [string, string] }))]),
+    ...d.archive.folders.filter(f => f.of === 'notes').flatMap(f => { const p = pageOf(f), go = ['Open it', '#/review/' + f.id] as [string, string]; return [
+      ...p.now.map(w => ({ name: `${w.name} ${w.note}`, row: { t: w.name, v: `${w.done ? 'done' : 'working on it'}, ${f.name}` }, go })),
+      ...p.links.map(l => ({ name: l.name, row: { t: l.name, v: `a link in ${f.name}` }, go }))]; }),
     ...Object.entries(d.notes).filter(x => x[1]).map(([k, note]) => ({ name: note, row: { t: note, v: `a note, ${dayWord(parseInt(k, 10), T)}` }, go: GO.today as [string, string] })),
     ...extra.walls.map(([t, n]) => ({ name: t, row: { t, v: `a wall with ${plural(n, 'memory', 'memories')}` }, go: GO.wall as [string, string] })),
     ...extra.ideas.filter(Boolean).map(t => ({ name: t, row: { t, v: 'on the Ideas board' }, go: GO.ideas as [string, string] })),

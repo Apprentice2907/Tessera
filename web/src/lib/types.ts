@@ -22,8 +22,13 @@ export interface OneOff { id: string; day: number; cal: CalId; title: string; s?
  *  guess: the folder's usual time, used as the day had no hours of its own */
 export interface AutoHour { id: string; cat: string; prev?: string | null; guess?: boolean }
 
-/** of: a projects folder whose files are books. rest: the weekdays its plan leaves empty. usual: a planned monthly folder's usual hours [from, to], for a day you tick its task and fill in no hours */
-export interface Folder { id: string; name: string; ground: string; kind: 'month' | 'projects'; cat?: string; created: string; usual?: [number, number]; rest?: number[]; of?: 'books' }
+/** one thing you're working on, on a folder's page. done: the day you ticked it */
+export interface Work { id: string; name: string; note: string; url?: string; done?: string }
+export interface KeptLink { id: string; name: string; url: string; added: string }
+/** the one page of a notes folder */
+export interface FolderPage { now: Work[]; links: KeptLink[]; note: string }
+/** of: a projects folder whose files are books, or a notes folder: no files, no hours, one page. cat stays on a monthly folder turned into notes, so it can turn back. rest: the weekdays its plan leaves empty. usual: a planned monthly folder's usual hours [from, to], for a day you tick its task and fill in no hours */
+export interface Folder { id: string; name: string; ground: string; kind: 'month' | 'projects'; cat?: string; created: string; usual?: [number, number]; rest?: number[]; of?: 'books' | 'notes'; page?: FolderPage }
 export interface Project {
   id: string; folder: string; name: string; created: string; status: 'ACTIVE' | 'PAUSED' | 'DONE' | string;
   ended?: string; // the day it was completed

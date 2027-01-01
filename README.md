@@ -111,7 +111,7 @@ Vite dev server against it.
 | Calendar | The week, the month, routines as dots, and coding contests. Double-click to add or edit. |
 | Ideas | The whiteboard, full screen: sticky notes, text, shapes, connectors, pen and highlighter, sections, stamps, comments, links and images, and templates. Boards sit in folders (`B` opens them); right-click the canvas for Board options, with the background and the versions to go back to. Every open tab on a board sees the others' changes live. |
 | Wall | Wire-grid memory walls, one per trip, festival or season. |
-| Review | The archive. Monthly folders open a file each month and fill it in from one Hours category; projects folders hold a file per project, with a plan and a page a week. |
+| Review | The archive. Monthly folders open a file each month and fill it in from one Hours category; projects folders hold a file per project, with a plan and a page a week; a notes folder is one page, with what you're working on, links to keep and a note, and counts no hours. |
 
 The pages are connected: a calendar event shows up in Today, finishing a timed task fills its hours in Hours, and
 Review counts each monthly folder's days and hours from Hours.
